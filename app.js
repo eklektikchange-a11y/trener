@@ -15,6 +15,7 @@ import { createLungs, setLungState, getLungState, onLungState, mountLungToggle, 
 import { createOrgans } from "./organs.js";
 import { createMuscles, setMuscleHighlight } from "./muscles-realism.js";
 import { mountSplash } from "./splash/splash.js";
+import { LIB, loadLibrary, mergeLibrary, sortForSex, demoSlot, tilePreviews, exExtra, programList, programView, bindPrograms } from "./library.js";
 import { sfx, quietly, isMuted, setMuted, probeMusic, hasMusic, isMusicOn, setMusicOn } from "./sfx.js";
 import { PERSONA, skinZone, personaColor, personaUniforms, PERSONA_VERT_DECL, PERSONA_VERT, PERSONA_FRAG_DECL, PERSONA_NORMAL, makeEyes, makeHairExtras, makeSuitGusset, SHOW_TATTOOS } from "./persona.js";
 
@@ -514,6 +515,7 @@ function exCard(e) {
       <div class="exm"><b>${esc(t("ex.pm"))}:</b> ${esc(mlist(e.pm))}${e.sm.length ? `<br><b>${esc(t("ex.sm"))}:</b> ${esc(mlist(e.sm))}` : ""}</div>
       <h4>${esc(t("ex.tech"))}</h4><ol>${tc(`ex.${e.id}.steps`, e.steps).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
       <h4>${esc(t("ex.mist"))}</h4>${ul(tc(`ex.${e.id}.mistakes`, e.mistakes))}
+      ${exExtra(e, sex)}
       <div class="exloc">${e.loc.map(l => `<span class="tag">${esc(t("loc." + l))}</span>`).join("")}</div>
       ${mode === "atlas" ? `<button class="crumb btn exshow" data-m="${e.pm[0]}">${esc(t("ex.show"))}</button>` : ""}
     </div>
@@ -528,6 +530,11 @@ function bindEx(root) {
     else { curEx = null; if (mode === "atlas") { if (curMuscle) { sel = { layer: "muscles", group: "m_" + curMuscle.id, muscle: true }; applyHighlight(); } } else showFocus(false); }
   });
   root.querySelectorAll(".exshow").forEach(b => b.onclick = () => selectMuscleGroup(b.dataset.m));
+  root.querySelectorAll(".ex [data-libex]").forEach(b => b.onclick = () => { // вариант упражнения → его карточка
+    const id = b.dataset.libex; if (!EX_BY_ID[id]) return; sfx("card", 0.6);
+    if (mode === "train") { curEx = id; renderExDetail(EX_BY_ID[id]); return; }
+    const c = root.querySelector(`.ex[data-ex="${id}"]`); if (c && !c.classList.contains("open")) c.querySelector(".ex-h").click(); c?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
 }
 
 // ---------- Тренировки ----------
@@ -573,6 +580,14 @@ let mode = "atlas", curEx = null, atlasLayers = null;
 const FOCUS_KEY = "trener-focus";
 let focus = (() => { try { const v = localStorage.getItem(FOCUS_KEY); return BY_ID[v] ? v : null; } catch { return null; } })();
 const EX_BY_ID = Object.fromEntries(MUSCLES.flatMap(m => m.ex.map(e => [e.id, e])));
+let curProg = null;
+// Полная библиотека (461 упражнение, 44 программы): грузится после старта, до этого — стартовый набор data1/2/3.js
+loadLibrary().then(() => {
+  mergeLibrary(MUSCLES, EX_BY_ID);
+  if (mode === "train") renderTrainSheet();
+  if ($("#train").classList.contains("open")) renderTrain();
+}).catch(err => console.warn("library", err));
+document.addEventListener("trener:demos", () => { if (curEx) playExerciseDemo(curEx); const b = $("#sheetBody"); if (b) tilePreviews(b, sex); });
 function setFocus(id) { focus = BY_ID[id] ? id : null; try { localStorage.setItem(FOCUS_KEY, focus || ""); } catch {} }
 function setMode(k) {
   if (!["atlas", "train", "food"].includes(k)) k = "atlas";
@@ -616,6 +631,8 @@ function playExerciseDemo(exerciseId) {
   return handled;
 }
 window.playExerciseDemo = playExerciseDemo;
+// демо: готовый ролик demos/<sex>/<id>.mp4 или заглушка «появится в обновлении»
+window.addEventListener("trener:exercise-demo", ev => { if (demoSlot(ev.detail.slot, ev.detail.exerciseId, ev.detail.sex)) ev.preventDefault(); });
 const ZONES = [...new Set(MUSCLES.map(m => m.zone))];
 const locChips = () => `<div class="chips locseg">${LOCS.map(k => `<button class="chip ${loc === k ? "on" : ""}" data-f="${k}">${esc(t("loc." + k))}</button>`).join("")}</div>`;
 const groupChips = () => ZONES.map(z => `<div class="gz"><div class="gz-t">${esc(nm("zone", z))}</div><div class="chips">${MUSCLES.filter(m => m.zone === z).map(m => `<button class="chip ${focus === m.id ? "on" : ""}" data-pick="${m.id}">${esc(MN(m))}</button>`).join("")}</div></div>`).join("");
@@ -635,22 +652,35 @@ function exTile(e) {
 }
 function renderExDetail(e) {
   const body = $("#sheetBody"), m = focus && BY_ID[focus];
-  body.innerHTML = `<button class="crumb btn exback">‹ ${esc(m ? MN(m) : t("tr.zone"))}</button>
+  const backT = curProg ? (LIB.programs.find(p => p.id === curProg)?.name?.ru || t("tr.zone")) : m ? MN(m) : t("tr.zone");
+  body.innerHTML = `<button class="crumb btn exback">‹ ${esc(backT)}</button>
     <div class="m-zone">${esc(t("tr.zone"))} · ${esc(t("loc." + loc))}</div>
     <div class="m-name" id="muscleTitle">${esc(tc(`ex.${e.id}.name`, e.name))}</div>
     ${exCard(e).replace('class="ex"', 'class="ex open detail"')}${DISCLAIMER()}`;
   body.querySelector(".exback").onclick = () => { sfx("off", 0.5); curEx = null; renderTrainSheet(); showFocus(false); };
   body.querySelector(".ex-h").onclick = null; body.scrollTop = 0;
+  body.querySelectorAll("[data-libex]").forEach(b => b.onclick = () => { if (!EX_BY_ID[b.dataset.libex]) return; sfx("card", 0.6); curEx = b.dataset.libex; renderExDetail(EX_BY_ID[curEx]); });
   highlightExercise(e); playExerciseDemo(e.id);
 }
 function renderTrainSheet() {
   sheetKind = "train"; const m = focus && BY_ID[focus], body = $("#sheetBody");
   if (m && curEx && EX_BY_ID[curEx] && EX_BY_ID[curEx].loc.includes(loc)) { renderExDetail(EX_BY_ID[curEx]); return; }
+  const progBind = () => bindPrograms(body, { open: id => { sfx("card", 0.6); curProg = id; renderTrainSheet(); body.scrollTop = 0; },
+    openEx: id => { if (!EX_BY_ID[id]) return; sfx("card", 0.6); curEx = id; renderExDetail(EX_BY_ID[id]); }, rerender: () => renderTrainSheet() });
+  if (curProg && !m) { // экран программы
+    body.innerHTML = `<button class="crumb btn progback">‹ ${esc(t("tr.zone"))}</button><div class="m-zone">${esc(t("tr.zone"))} · ${esc(t("loc." + loc))}</div>
+      ${programView(curProg, sex)}${DISCLAIMER()}`;
+    body.querySelector(".progback").onclick = () => { sfx("off", 0.5); curProg = null; renderTrainSheet(); };
+    progBind(); return;
+  }
   if (!m) {
     body.innerHTML = `<div class="m-zone">${esc(t("tr.zone"))}</div><div class="m-name" id="muscleTitle">${esc(t("tr.pick"))}</div>
-      <div class="m-func">${esc(t("tr.pickLead"))}</div>${locChips()}${groupChips()}${DISCLAIMER()}`;
+      <div class="m-func">${esc(t("tr.pickLead"))}</div>${locChips()}
+      <div class="lcard-h"><div class="lcard-t">${esc(t("tr.programs"))}</div></div>${programList(loc, sex)}
+      ${sec(t("tr.byMuscle"), groupChips(), true)}${DISCLAIMER()}`;
+    progBind();
   } else {
-    const list = m.ex.filter(e => e.loc.includes(loc));
+    const list = sortForSex(m.ex.filter(e => e.loc.includes(loc)), sex);
     body.innerHTML = `<div class="m-zone">${esc(t("tr.zone"))} · ${esc(nm("zone", m.zone))}</div>
       <div class="m-name" id="muscleTitle">${esc(MN(m))}</div><div class="m-lat">${esc(m.latin)}</div>
       ${locChips()}
@@ -661,6 +691,7 @@ function renderTrainSheet() {
   body.querySelectorAll(".locseg .chip").forEach(b => b.onclick = () => { sfx("tab", 0.5); setLoc(b.dataset.f); renderTrainSheet(); showFocus(false); });
   bindPick(body);
   body.querySelectorAll("[data-tile]").forEach(b => b.onclick = () => { sfx("card", 0.6); curEx = b.dataset.tile; renderExDetail(EX_BY_ID[curEx]); });
+  tilePreviews(body, sex);
 }
 function renderFoodSheet() {
   sheetKind = "food"; const m = focus && BY_ID[focus], w = SPECS[sex].weight, body = $("#sheetBody");

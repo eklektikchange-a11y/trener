@@ -207,3 +207,33 @@ body.sheet-open .rail{top:calc(var(--st) + 66px);max-height:calc(100dvh - var(--
 /* лёгкие: «таблетка» Здоровые/Курильщик, пока включён слой «Органы» */
 #lungPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 18px);z-index:6}
 #lungPill[hidden],body.sheet-open #lungPill,body.zen #lungPill{display:none}
+
+/* ---- библиотека упражнений и программы (library.js) ---- */
+.ex-demo.has-v{aspect-ratio:4/5;max-height:46vh;margin-inline:auto;background:#0b0d12}
+.ex-demo .demo-v{width:100%;height:100%;object-fit:contain;display:block}
+.ex-demo .demo-soon .play{font-size:18px}
+.ext-prev{position:relative}.ext-prev .ext-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lib-x .tags{margin:8px 0 4px}.lib-grip{margin-top:8px}
+.lib-dose{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.lib-dose span{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:6px 7px;font-size:11.5px;line-height:1.3}
+.lib-dose b{display:block;font-size:10.5px;color:var(--mut);font-weight:600;margin-bottom:2px}
+.lib-faults{list-style:none;padding:0;margin:4px 0 8px}.lib-faults li{margin:4px 0;font-size:13px}.lib-faults .bad{color:#ff6b5e;font-weight:700;margin-right:4px}
+.lib-var{flex-wrap:wrap}
+.prog-lv{margin:4px 0 8px}
+.prog-list{display:grid;gap:8px;margin:4px 0 12px}
+.prog-c{display:block;width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer}
+.prog-c:active{transform:scale(.99)}.prog-n{font-weight:700;font-size:14.5px;margin-bottom:5px}
+.prog-d{color:var(--mut);font-size:12.5px;margin-top:6px;line-height:1.35}
+.prog-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0 12px}
+.prog-week span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:10px;font-weight:700;font-size:13px;background:rgba(143,220,255,.14)}
+.prog-week span.rest{background:rgba(255,255,255,.03);color:var(--mut);font-weight:500;font-size:10.5px}
+.prog-week small{font-size:10px;color:var(--mut);font-weight:500}
+.prog-day{border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin:8px 0}
+.pd-h{font-size:14px;margin:2px 0 6px}.pd-sub{font-size:11.5px;color:var(--mut);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.prog-ex{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:7px 0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.prog-ex.wu{opacity:.8}
+.pe-prev{flex:none;width:44px;height:52px;border-radius:9px;overflow:hidden;display:grid;place-items:center;background:rgba(143,220,255,.08)}
+.pe-prev img{width:100%;height:100%;object-fit:cover}.pe-prev i{font-style:normal;opacity:.6}
+.pe-t{flex:1;display:flex;flex-direction:column;gap:2px}.pe-t b{font-size:13.5px;font-weight:600}.pe-t small{color:var(--mut);font-size:12px}
+.note.warn{border-color:rgba(255,170,60,.5)}
+.ex-demo .demo-soon{display:flex!important}
