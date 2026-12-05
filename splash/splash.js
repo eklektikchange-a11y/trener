@@ -227,12 +227,21 @@ export function mountSplash(opts = {}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 0.05, 30);
   const body = new THREE.Group(); scene.add(body);
   const U = { uTime: { value: 0 }, uScale: { value: 1 }, uIdle: { value: reduce ? 0 : 1 }, uRim: { value: 0.55 }, uTaps: { value: Array.from({ length: NT }, () => new THREE.Vector4(0, 0, 0, -99)) } };
-  let tapI = 0, glass = null, glassMat = null, fruits = null, bub = null, bg = null, raf = 0, ready3d = false, appReady = false, leaving = false, dragging = null;
+  let tapI = 0, glass = null, glassMat = null, head = null, fruits = null, bub = null, bg = null, raf = 0, ready3d = false, appReady = false, leaving = false, dragging = null;
   let yaw = 0, yawV = 0, userYaw = 0, dpr = 1, camDist = 4.4, camLookY = 0.7, camTarget = new THREE.Vector3(0, 0.9, 0), camLock = false;
   const manual = /[?&]manual/.test(location.search), still = /[?&]still/.test(location.search); let fakeNow = 0;
   const clock = () => manual ? fakeNow : performance.now();
   const t0 = clock(); let leaveT = 0;
 
+  // голова: у muscles-*.glb нет черепа/лица, выше Y_CUT_M берём стекло из skin-*.glb (как в fruitbody.js)
+  const Y_CUT_M = 1.52, Y_CUT_S = 1.485;
+  function cutByY(mesh, keepAbove, yCut) {
+    const g = mesh.geometry, pos = g.attributes.position, idx = g.index, M = mesh.matrixWorld, v = new THREE.Vector3(), ys = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) ys[i] = v.fromBufferAttribute(pos, i).applyMatrix4(M).y;
+    const n = idx ? idx.count : pos.count, out = [];
+    for (let t = 0; t < n; t += 3) { const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2; const cy = (ys[a] + ys[b] + ys[c]) / 3; if ((cy > yCut) === keepAbove) out.push(a, b, c); }
+    const ng = g.clone(); ng.setIndex(out); ng.computeBoundingSphere(); ng.computeBoundingBox(); return ng;
+  }
   function makeGlass(lite) {
     const common = { color: 0xe6f6ff, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35, specularIntensity: 1 };
     const m = lite
@@ -241,7 +250,7 @@ export function mountSplash(opts = {}) {
     waterize(m, U); return m;
   }
   function setQuality(l) {
-    lite = l; if (!glass) return; const old = glassMat; glassMat = makeGlass(l); glass.material = glassMat; old && old.dispose();
+    lite = l; if (!glass) return; const old = glassMat; glassMat = makeGlass(l); glass.material = glassMat; if (head) head.material = glassMat; old && old.dispose();
     U.uRim.value = l ? 0.9 : 0.55; S.perf.mode = l ? "lite" : "transmission";
   }
   function resize() {
@@ -270,14 +279,30 @@ export function mountSplash(opts = {}) {
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
     // GLB качаем один раз и отдаём приложению тот же буфер (window.__bodySplash.model) — без второй загрузки 1.45 МБ
     S.model = { url: o.model, buf: fetch(o.model).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); }) };
-    S.model.buf.then(b => new Promise((res, rej) => loader.parse(b.slice(0), o.model.replace(/[^/]*$/, ""), res, rej))).then(gltf => {
+    S.model.buf.then(b => new Promise((res, rej) => loader.parse(b.slice(0), o.model.replace(/[^/]*$/, ""), res, rej))).then(async gltf => {
       gltf.scene.traverse(m => { if (m.isMesh && !glass) glass = m; });
+      let skinGltf = null;
+      try {
+        const su = o.model.replace(/muscles-/, "skin-");
+        const sb = await fetch(su).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); });
+        skinGltf = await new Promise((res, rej) => loader.parse(sb, su.replace(/[^/]*$/, ""), res, rej));
+      } catch (e) { console.warn("splash: skin head", e); }
+      if (skinGltf) {
+        let sk = null; skinGltf.scene.traverse(m => { if (m.isMesh && !sk) sk = m; });
+        skinGltf.scene.updateMatrixWorld(true); gltf.scene.updateMatrixWorld(true);
+        if (sk) {
+          const hg = cutByY(sk, true, Y_CUT_S); ["_partid", "color", "uv"].forEach(a => hg.getAttribute(a) && hg.deleteAttribute(a));
+          glass.geometry = cutByY(glass, false, Y_CUT_M);
+          head = new THREE.Mesh(hg, null); head.matrixAutoUpdate = false; head.matrix.copy(sk.matrixWorld); head.name = "bs-head"; head.frustumCulled = false;
+        }
+      }
       const g = glass.geometry; ["_partid", "color", "uv"].forEach(a => g.getAttribute(a) && g.deleteAttribute(a));
-      glassMat = makeGlass(lite); glass.material = glassMat; S.perf.mode = lite ? "lite" : "transmission";
+      glassMat = makeGlass(lite); glass.material = glassMat; if (head) { head.material = glassMat; body.add(head); }
+      S.perf.mode = lite ? "lite" : "transmission";
       body.add(gltf.scene); gltf.scene.updateMatrixWorld(true);
       U.uScale.value = glass.matrixWorld.getMaxScaleOnAxis();
       bub = bubbles(g, glass.matrixWorld); body.add(bub); resize();
-      S.perf.tris = g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+      S.perf.tris = g.index ? g.index.count / 3 : g.attributes.position.count / 3; S.hasHead = !!head;
       ready3d = true; S.state = "3d";
     }).catch(err => { S.modelError = String(err); ready3d = true; });
   } else ready3d = true;
@@ -297,7 +322,7 @@ export function mountSplash(opts = {}) {
       sph.center.copy(f.gc).applyMatrix4(f.mesh.matrixWorld); const rad = Math.max(0.026, f.gr * f.base * (f.organ === "lungs" ? 0.8 : 1.1));
       const d = ray.ray.distanceToPoint(sph.center), sc = d / rad; if (d < rad && sc < best) { best = sc; fruit = f; }
     }
-    let gp = null; if (glass) { const h = ray.intersectObject(glass, false)[0]; if (h) gp = h.point.clone(); }
+    let gp = null; if (glass) { const h = ray.intersectObjects(head ? [glass, head] : [glass], false)[0]; if (h) gp = h.point.clone(); }
     return { fruit, gp };
   }
   function ripple(worldPoint, strength = 1) {

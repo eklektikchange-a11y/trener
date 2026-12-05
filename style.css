@@ -145,7 +145,7 @@ body.zen .flowcap,body.zen .hint,body.zen .list{opacity:0;pointer-events:none}
 body.sheet-open .hint{opacity:0}
 
 /* режимы: кнопки слоёв — только в «Атласе» */
-body:not([data-mode=atlas]) #layers,body:not([data-mode=atlas]) #layersBtn,body:not([data-mode=atlas]) .rsep.lay{display:none}
+body:not([data-mode=atlas]) #layers,body:not([data-mode=atlas]) #layersBtn,body:not([data-mode=atlas]) #xrayBtn,body:not([data-mode=atlas]) .rsep.lay{display:none}
 .ex-demo{margin:2px 0 10px;border-radius:14px;aspect-ratio:16/9;background:linear-gradient(135deg,rgba(143,220,255,.10),rgba(255,255,255,.03));border:1px dashed rgba(143,220,255,.35);display:grid;place-items:center;overflow:hidden}
 .ex-demo .demo-ph{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mut);font-size:12.5px;text-align:center;padding:8px}
 .ex-demo .play{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(143,220,255,.16);color:#8fdcff;font-size:16px}
@@ -180,6 +180,7 @@ body.has-env #vignette{opacity:1}
 .rbtn.tab .ic{font-size:15px;line-height:1;filter:grayscale(1);opacity:.65}
 .rbtn.tab .lt{display:block;max-width:38px;overflow:hidden;text-overflow:clip;white-space:nowrap}
 .rbtn.tab.on{color:#fff;border-color:rgba(143,220,255,.7);background:color-mix(in srgb,#8fdcff 20%,rgba(10,18,38,.75))}
+#xrayBtn.on{color:#fff;border-color:rgba(143,220,255,.7);background:color-mix(in srgb,#8fdcff 20%,rgba(10,18,38,.75))}
 .rbtn.tab.on .ic{filter:none;opacity:1}
 .rbtn.mus .x{display:none}.rbtn.mus.off{color:var(--mut)}.rbtn.mus.off .x{display:inline}
 .rbtn[hidden]{display:none}
@@ -237,3 +238,9 @@ body.sheet-open .rail{top:calc(var(--st) + 66px);max-height:calc(100dvh - var(--
 .pe-t{flex:1;display:flex;flex-direction:column;gap:2px}.pe-t b{font-size:13.5px;font-weight:600}.pe-t small{color:var(--mut);font-size:12px}
 .note.warn{border-color:rgba(255,170,60,.5)}
 .ex-demo .demo-soon{display:flex!important}
+/* v6: студийный светлый фон (рентген «фарфор») — тёмный текст шапки, подложка для переключателя пола */
+body.studio .brand{color:#1d2433}
+body.studio .spec{color:#4a5568}
+body.studio .seg{background:rgba(20,30,50,.72);border-color:rgba(20,30,50,.2)}
+body.studio .seg button{color:#c9d4e6}
+body.studio #vignette{opacity:0}

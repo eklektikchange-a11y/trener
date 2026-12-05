@@ -67,7 +67,9 @@ if (lkAny > 0.5) {
   float sev = clamp(mix(0.50, 1.0, smoothstep(0.15, 0.95, lungLt)) + 0.55 * (lnz - 0.5), 0.0, 1.0);           // тяжесть: сильнее в верхних долях
   float bw = smoothstep(0.55, 0.90, lungLt + 0.20 * (lnz - 0.5));                                               // вес булл: верхушки
   vec3 colH = vec3(0.0), colS = vec3(0.0); float roH = 0.4, roS = 0.75, aoH = 1.0, aoS = 1.0;
-  if (lNeedH) { colH = lTri(uLhA, lP, lW).rgb; vec3 o = lTri(uLhO, lP, lW).rgb; aoH = o.r; roH = o.g; }
+  if (lNeedH) { colH = lTri(uLhA, lP, lW).rgb * vec3(1.04, 0.90, 0.92); vec3 o = lTri(uLhO, lP, lW).rgb; aoH = o.r; roH = max(o.g, 0.5);
+    float lvv = 1.0 - abs(lvn(vLP * 38.0 + 3.0) * 2.0 - 1.0), lvv2 = 1.0 - abs(lvn(vLP * 90.0 + 11.0) * 2.0 - 1.0);           // v2: тонкие красные капилляры (реф. 23)
+    colH = mix(colH, vec3(0.42, 0.05, 0.05), smoothstep(0.955, 0.995, lvv) * 0.55 + smoothstep(0.965, 0.995, lvv2) * 0.3); }
   if (lNeedS) {
     vec3 a = lTri(uLsA, lP, lW).rgb; vec3 o = lTri(uLsO, lP, lW).rgb;
     float pig = clamp(o.b * (0.35 + 0.95 * sev) * (lkL > 0.5 ? 1.0 : 0.25), 0.0, 1.0);
@@ -101,7 +103,7 @@ if (lkAny > 0.5) {
 }`;
 const FRAG_CC = /* glsl */`
 #ifdef USE_CLEARCOAT
-if (lkL > 0.5) { material.clearcoat = mix(0.30, 0.04, uLungMix) + 0.14 * lungPres * uLungMix; material.clearcoatRoughness = min(mix(0.20, 0.55, uLungMix) * (1.0 - 0.5 * lungPres) + geometryRoughness, 1.0); }
+if (lkL > 0.5) { material.clearcoat = mix(0.14, 0.04, uLungMix) + 0.14 * lungPres * uLungMix; material.clearcoatRoughness = min(mix(0.35, 0.55, uLungMix) * (1.0 - 0.5 * lungPres) + geometryRoughness, 1.0); }
 else if (lkA > 0.5) { material.clearcoat = 0.18; }
 #endif`;
 const FRAG_AO = /* glsl */`

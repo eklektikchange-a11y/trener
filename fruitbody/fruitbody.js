@@ -15,6 +15,16 @@ import { planFill, ANCHORS } from "./fruitbody-fill.js";
 import { FOODS, FOOD_BY_ID, FB_UI } from "./fruitbody-data.js";
 import { DICT_EXTRA } from "./fruitbody-i18n.js";
 
+
+// ---- голова: у muscles-*.glb нет черепа/лица (только височные мышцы-«доли»), поэтому выше Y_CUT_M стекло берём из skin-*.glb ----
+const Y_CUT_M = 1.52, Y_CUT_S = 1.485;
+function cutByY(mesh, keepAbove, yCut) { // новая геометрия: только треугольники с центроидом выше (или ниже) yCut в корневой системе модели
+  const g = mesh.geometry, pos = g.attributes.position, idx = g.index, M = mesh.matrixWorld, v = new THREE.Vector3(), ys = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) ys[i] = v.fromBufferAttribute(pos, i).applyMatrix4(M).y;
+  const n = idx ? idx.count : pos.count, out = [];
+  for (let t = 0; t < n; t += 3) { const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2; const cy = (ys[a] + ys[b] + ys[c]) / 3; if ((cy > yCut) === keepAbove) out.push(a, b, c); }
+  const ng = g.clone(); ng.setIndex(out); ng.computeBoundingSphere(); ng.computeBoundingBox(); return ng;
+}
 const NT = 6;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -161,7 +171,7 @@ export function mountFruitBody(api = {}) {
     waterize(m, U); return m;
   }
   function setQuality(l) {
-    lite = l; for (const s of Object.values(sexes)) { const old = s.glassMat; s.glassMat = makeGlass(l); s.glass.material = s.glassMat; old && old.dispose(); }
+    lite = l; for (const s of Object.values(sexes)) { const old = s.glassMat; s.glassMat = makeGlass(l); s.glass.material = s.glassMat; if (s.head) s.head.material = s.glassMat; old && old.dispose(); }
     U.uRim.value = l ? 0.9 : 0.55; S.perf.mode = l ? "lite" : "transmission";
   }
   function resize() {
@@ -183,11 +193,15 @@ export function mountFruitBody(api = {}) {
   const geoCache = {};
   const anchorMakers = Object.fromEntries(FRUITS.map(f => [f.id, f]));
   const baseMat = (opts, multi) => new THREE.MeshPhysicalMaterial({ vertexColors: !multi, roughness: 0.5, metalness: 0, envMapIntensity: 1.1, ...opts });
-  function buildSex(sex, gltf) {
+  function buildSex(sex, gltf, skinGltf) {
     const grp = new THREE.Group(); grp.name = "fb-" + sex; grp.visible = false; body.add(grp);
     let glass = null; gltf.scene.traverse(m => { if (m.isMesh && !glass) glass = m; });
+    let head = null;
+    if (skinGltf) { let sk = null; skinGltf.scene.traverse(m => { if (m.isMesh && !sk) sk = m; }); skinGltf.scene.updateMatrixWorld(true); gltf.scene.updateMatrixWorld(true);
+      if (sk) { const hg = cutByY(sk, true, Y_CUT_S); ["_partid", "color", "uv"].forEach(a => hg.getAttribute(a) && hg.deleteAttribute(a)); glass.geometry = cutByY(glass, false, Y_CUT_M);
+        head = new THREE.Mesh(hg, null); head.matrixAutoUpdate = false; head.matrix.copy(sk.matrixWorld); head.name = "fb-head"; head.frustumCulled = false; } }
     const g = glass.geometry; ["_partid", "color", "uv"].forEach(a => g.getAttribute(a) && g.deleteAttribute(a));
-    const glassMat = makeGlass(lite); glass.material = glassMat; grp.add(gltf.scene); gltf.scene.updateMatrixWorld(true);
+    const glassMat = makeGlass(lite); glass.material = glassMat; if (head) { head.material = glassMat; grp.add(head); } grp.add(gltf.scene); gltf.scene.updateMatrixWorld(true);
     const sc = glass.matrixWorld.getMaxScaleOnAxis(); U.uScale.value = sc;
     const bub = bubbles(g, glass.matrixWorld); grp.add(bub);
     const fr = new THREE.Group(); fr.name = "foods"; grp.add(fr);
@@ -218,7 +232,7 @@ export function mountFruitBody(api = {}) {
         const pk = { id, x: it.p.x, y: it.p.y, z: it.p.z, r: it.s * 0.55 }; F.picks.push(pk); picks.push(pk); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; fr.add(im); F.inst.push(im);
     }
-    return { grp, glass, glassMat, bub, foods, picks, fr };
+    return { grp, glass, head, glassMat, bub, foods, picks, fr };
   }
   let _glow = null;
   function glowTex() {
@@ -233,7 +247,8 @@ export function mountFruitBody(api = {}) {
       const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const url = A.modelUrl(sex);
       const buf = await fetch(url).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); }); await tick();
       const gltf = await new Promise((res, rej) => loader.parse(buf, url.replace(/[^/]*$/, ""), res, rej)); await tick();
-      const t = performance.now(); const s = buildSex(sex, gltf); S.perf["build_" + sex] = Math.round(performance.now() - t);
+      let skinGltf = null; try { const su = url.replace(/muscles-/, "skin-"), sb = await fetch(su).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); }); skinGltf = await new Promise((res, rej) => loader.parse(sb, su.replace(/[^/]*$/, ""), res, rej)); } catch (e) { console.warn("fruitbody: skin head", e); } await tick();
+      const t = performance.now(); const s = buildSex(sex, gltf, skinGltf); S.perf["build_" + sex] = Math.round(performance.now() - t);
       sexes[sex] = s; resize(); return s;
     })();
     loading = { sex, p }; try { return await p; } finally { loading = null; }
@@ -295,7 +310,7 @@ export function mountFruitBody(api = {}) {
       const rad = Math.max(15, pk.r * pxPerM / depth), d = Math.hypot(sx - cx, sy - cy); if (d > rad * 1.35) continue; const score = d / rad + depth * 0.05;
       if (score < bs) { bs = score; best = pk; }
     }
-    let gp = null; if (!best && cur.glass) { ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera); const h = ray.intersectObject(cur.glass, false)[0]; if (h) gp = h.point.clone(); }
+    let gp = null; if (!best && cur.glass) { ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(cur.head ? [cur.glass, cur.head] : [cur.glass], false)[0]; if (h) gp = h.point.clone(); }
     return { pk: best, gp };
   }
   function ripple(worldPoint) { const lp = cur.glass.worldToLocal(worldPoint.clone()); U.uTaps.value[tapI++ % NT].set(lp.x, lp.y, lp.z, (t0() - startT) / 1000); }

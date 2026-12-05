@@ -8,26 +8,26 @@ import * as THREE from "three";
 // col/col2 — sRGB; m = [roughness, clearcoat, clearcoatRoughness, bump]; d = [lobules, vessels, folds, stipple]; s = [tileScale, fat, micro, cavityAO]
 const T = {};
 const TYPES = [
-  ["myo", [0.42, 0.12, 0.11], [0.30, 0.07, 0.07], [0.42, 0.55, 0.22, 1.0], [0.10, 0.00, 0.00, 0.10], [1.0, 1.0, 0.40, 0.35]],
-  ["atrium", [0.45, 0.14, 0.17], [0.30, 0.07, 0.09], [0.42, 0.55, 0.22, 0.9], [0.10, 0.00, 0.00, 0.10], [1.0, 1.0, 0.40, 0.35]],
-  ["cor_art", [0.66, 0.11, 0.10], [0.50, 0.06, 0.06], [0.28, 0.65, 0.12, 0.35], [0.00, 0.00, 0.00, 0.00], [1.0, 0.0, 0.30, 0.20]],
-  ["cor_vein", [0.30, 0.22, 0.42], [0.22, 0.16, 0.32], [0.28, 0.65, 0.12, 0.35], [0.00, 0.00, 0.00, 0.00], [1.0, 0.0, 0.30, 0.20]],
+  ["myo", [0.62, 0.19, 0.16], [0.45, 0.10, 0.09], [0.46, 0.22, 0.30, 0.90], [0.10, 0.10, 0.00, 0.10], [1.00, 0.12, 0.40, 0.35]],
+  ["atrium", [0.66, 0.24, 0.22], [0.48, 0.12, 0.12], [0.46, 0.22, 0.30, 0.80], [0.10, 0.10, 0.00, 0.10], [1.00, 0.12, 0.40, 0.35]],
+  ["cor_art", [0.82, 0.20, 0.15], [0.62, 0.10, 0.08], [0.40, 0.30, 0.25, 0.30], [0.00, 0.00, 0.00, 0.00], [1.00, 0.00, 0.30, 0.20]],
+  ["cor_vein", [0.38, 0.38, 0.64], [0.26, 0.26, 0.48], [0.40, 0.30, 0.25, 0.30], [0.00, 0.00, 0.00, 0.00], [1.00, 0.00, 0.30, 0.20]],
   ["valve", [0.90, 0.80, 0.66], [0.80, 0.68, 0.55], [0.45, 0.30, 0.30, 0.30], [0.00, 0.00, 0.00, 0.00], [1.0, 0.0, 0.30, 0.20]],
-  ["gv_art", [0.86, 0.66, 0.60], [0.72, 0.26, 0.22], [0.35, 0.50, 0.20, 0.30], [0.00, 0.22, 0.00, 0.00], [1.0, 0.0, 0.30, 0.15]],
+  ["gv_art", [0.84, 0.24, 0.20], [0.70, 0.16, 0.14], [0.42, 0.30, 0.25, 0.30], [0.00, 0.10, 0.00, 0.00], [1.00, 0.00, 0.30, 0.15]],
   ["gv_vein", [0.52, 0.42, 0.60], [0.40, 0.25, 0.40], [0.35, 0.50, 0.20, 0.30], [0.00, 0.15, 0.00, 0.00], [1.0, 0.0, 0.30, 0.15]],
-  ["liver", [0.36, 0.12, 0.09], [0.28, 0.08, 0.06], [0.34, 0.45, 0.22, 0.30], [0.40, 0.00, 0.00, 0.25], [1.0, 0.0, 0.30, 0.20]],
-  ["gall", [0.30, 0.46, 0.18], [0.24, 0.38, 0.10], [0.25, 0.80, 0.10, 0.40], [0.00, 0.25, 0.00, 0.00], [1.0, 0.0, 0.30, 0.20]],
+  ["liver", [0.55, 0.21, 0.16], [0.40, 0.12, 0.09], [0.42, 0.24, 0.28, 0.30], [0.35, 0.08, 0.00, 0.20], [1.00, 0.00, 0.30, 0.20]],
+  ["gall", [0.46, 0.64, 0.22], [0.34, 0.50, 0.14], [0.38, 0.35, 0.22, 0.30], [0.00, 0.20, 0.00, 0.00], [1.00, 0.00, 0.30, 0.20]],
   ["duct_bile", [0.62, 0.62, 0.30], [0.50, 0.50, 0.22], [0.35, 0.50, 0.20, 0.30], [0.00, 0.00, 0.00, 0.00], [1.0, 0.0, 0.30, 0.10]],
-  ["kidney", [0.46, 0.16, 0.12], [0.55, 0.14, 0.14], [0.30, 0.65, 0.14, 0.45], [0.05, 0.15, 0.00, 0.10], [1.0, 0.0, 0.30, 0.20]],
+  ["kidney", [0.62, 0.24, 0.20], [0.55, 0.18, 0.18], [0.44, 0.25, 0.28, 0.40], [0.05, 0.12, 0.00, 0.10], [1.00, 0.00, 0.30, 0.20]],
   ["adrenal", [0.80, 0.56, 0.24], [0.70, 0.42, 0.18], [0.45, 0.40, 0.25, 0.90], [0.60, 0.00, 0.00, 0.30], [1.5, 0.0, 0.40, 0.30]],
-  ["pancreas", [0.86, 0.68, 0.52], [0.72, 0.50, 0.40], [0.45, 0.35, 0.30, 1.40], [1.00, 0.10, 0.00, 0.20], [0.45, 0.0, 0.40, 0.40]],
+  ["pancreas", [0.93, 0.76, 0.58], [0.80, 0.56, 0.42], [0.50, 0.15, 0.30, 1.30], [1.00, 0.10, 0.00, 0.20], [0.45, 0.00, 0.40, 0.40]],
   ["duct", [0.86, 0.80, 0.68], [0.75, 0.68, 0.55], [0.40, 0.40, 0.25, 0.20], [0.00, 0.00, 0.00, 0.00], [1.0, 0.0, 0.30, 0.10]],
-  ["stomach", [0.80, 0.50, 0.45], [0.60, 0.20, 0.25], [0.32, 0.65, 0.16, 0.90], [0.05, 0.35, 0.55, 0.05], [1.0, 0.0, 0.50, 0.25]],
-  ["duodenum", [0.82, 0.58, 0.46], [0.60, 0.22, 0.25], [0.32, 0.65, 0.16, 0.80], [0.05, 0.30, 0.35, 0.05], [1.0, 0.3, 0.50, 0.30]],
-  ["oesoph", [0.76, 0.47, 0.44], [0.58, 0.22, 0.25], [0.35, 0.60, 0.18, 0.80], [0.00, 0.15, 0.45, 0.00], [1.0, 0.0, 0.50, 0.25]],
-  ["small", [0.86, 0.55, 0.48], [0.62, 0.18, 0.24], [0.26, 0.80, 0.10, 0.70], [0.00, 0.45, 0.15, 0.05], [1.0, 0.9, 0.50, 0.45]],
-  ["colon", [0.74, 0.52, 0.50], [0.55, 0.22, 0.28], [0.34, 0.60, 0.18, 1.00], [0.00, 0.30, 0.00, 0.05], [1.0, 0.6, 0.50, 0.40]],
-  ["bladder", [0.82, 0.58, 0.53], [0.70, 0.30, 0.35], [0.33, 0.55, 0.18, 0.50], [0.00, 0.35, 0.10, 0.00], [1.0, 0.0, 0.40, 0.20]],
+  ["stomach", [0.93, 0.70, 0.62], [0.82, 0.46, 0.42], [0.48, 0.18, 0.30, 0.70], [0.05, 0.25, 0.35, 0.05], [1.00, 0.00, 0.45, 0.25]],
+  ["duodenum", [0.93, 0.74, 0.66], [0.82, 0.48, 0.44], [0.48, 0.18, 0.30, 0.70], [0.05, 0.20, 0.30, 0.05], [1.00, 0.00, 0.45, 0.30]],
+  ["oesoph", [0.88, 0.58, 0.52], [0.72, 0.34, 0.32], [0.46, 0.22, 0.28, 0.70], [0.00, 0.12, 0.40, 0.00], [1.00, 0.00, 0.45, 0.25]],
+  ["small", [0.91, 0.68, 0.63], [0.80, 0.46, 0.42], [0.44, 0.24, 0.26, 0.80], [0.00, 0.20, 0.20, 0.05], [1.00, 0.00, 0.45, 0.60]],
+  ["colon", [0.85, 0.45, 0.39], [0.70, 0.30, 0.28], [0.46, 0.20, 0.28, 1.10], [0.00, 0.20, 0.10, 0.05], [1.00, 0.04, 0.45, 0.50]],
+  ["bladder", [0.92, 0.70, 0.62], [0.78, 0.40, 0.38], [0.46, 0.22, 0.30, 0.45], [0.00, 0.25, 0.10, 0.00], [1.00, 0.00, 0.40, 0.20]],
   ["ureter", [0.88, 0.76, 0.66], [0.70, 0.40, 0.40], [0.35, 0.50, 0.20, 0.30], [0.00, 0.10, 0.00, 0.00], [1.0, 0.0, 0.30, 0.10]],
   ["cortex", [0.74, 0.60, 0.56], [0.62, 0.13, 0.12], [0.55, 0.30, 0.30, 0.50], [0.00, 0.22, 0.25, 0.10], [1.4, 0.0, 0.50, 1.00]],
   ["cerebellum", [0.62, 0.47, 0.45], [0.60, 0.14, 0.13], [0.45, 0.45, 0.25, 0.60], [0.00, 0.25, 0.00, 0.05], [1.4, 0.0, 0.40, 1.00]],
@@ -39,7 +39,7 @@ const TYPES = [
   ["iris", [0.36, 0.21, 0.09], [0.62, 0.48, 0.20], [0.40, 1.00, 0.03, 0.30], [0.00, 0.00, 0.00, 0.00], [3.0, 0.0, 0.20, 0.00]],
   ["cornea", [0.10, 0.10, 0.10], [0.10, 0.10, 0.10], [0.10, 1.00, 0.03, 0.00], [0, 0, 0, 0], [1, 0, 0, 0]],
   ["eyeinner", [0.04, 0.03, 0.03], [0.04, 0.03, 0.03], [0.50, 0.50, 0.10, 0.00], [0, 0, 0, 0], [1, 0, 0, 0]],
-  ["thyroid", [0.55, 0.20, 0.16], [0.60, 0.15, 0.15], [0.35, 0.55, 0.18, 0.80], [0.70, 0.20, 0.00, 0.10], [1.6, 0.0, 0.40, 0.20]],
+  ["thyroid", [0.62, 0.26, 0.22], [0.66, 0.20, 0.18], [0.44, 0.25, 0.28, 0.70], [0.60, 0.15, 0.00, 0.10], [1.60, 0.00, 0.40, 0.20]],
   ["parathyroid", [0.72, 0.52, 0.30], [0.60, 0.40, 0.22], [0.40, 0.45, 0.20, 0.50], [0.40, 0.00, 0.00, 0.10], [1.6, 0.0, 0.40, 0.10]],
   ["salivary", [0.84, 0.66, 0.55], [0.70, 0.50, 0.42], [0.45, 0.35, 0.25, 1.10], [0.90, 0.10, 0.00, 0.10], [0.7, 0.0, 0.40, 0.30]],
   ["pituitary", [0.72, 0.55, 0.52], [0.62, 0.30, 0.30], [0.40, 0.45, 0.20, 0.30], [0.20, 0.10, 0.00, 0.05], [1.4, 0.0, 0.30, 0.20]],
@@ -48,6 +48,15 @@ const TYPES = [
   ["mucosa", [0.80, 0.48, 0.46], [0.60, 0.20, 0.25], [0.30, 0.65, 0.15, 0.50], [0.00, 0.25, 0.15, 0.10], [1.0, 0.0, 0.40, 0.40]],
   ["trachea", [0, 0, 0], [0, 0, 0], [0.42, 0.40, 0.20, 0.80], [0.00, 0.00, 0.00, 0.00], [1.0, 0.0, 0.30, 0.20]],
   ["bronchus", [0, 0, 0], [0, 0, 0], [0.42, 0.40, 0.20, 0.60], [0.00, 0.00, 0.00, 0.00], [1.0, 0.0, 0.30, 0.20]],
+  ["spleen", [0.55, 0.20, 0.24], [0.42, 0.12, 0.16], [0.44, 0.22, 0.28, 0.45], [0.15, 0.15, 0.00, 0.20], [1.00, 0.00, 0.40, 0.25]],
+  ["uterus", [0.90, 0.58, 0.54], [0.76, 0.36, 0.34], [0.44, 0.24, 0.28, 0.40], [0.00, 0.25, 0.00, 0.05], [1.00, 0.00, 0.40, 0.25]],
+  ["ovary", [0.94, 0.80, 0.72], [0.82, 0.56, 0.52], [0.50, 0.18, 0.30, 1.10], [0.70, 0.15, 0.00, 0.30], [1.60, 0.00, 0.50, 0.30]],
+  ["tube", [0.92, 0.64, 0.58], [0.78, 0.40, 0.38], [0.44, 0.24, 0.28, 0.55], [0.00, 0.20, 0.25, 0.05], [1.40, 0.00, 0.40, 0.40]],
+  ["vagina", [0.88, 0.56, 0.54], [0.72, 0.34, 0.34], [0.44, 0.24, 0.28, 0.45], [0.00, 0.15, 0.30, 0.05], [1.00, 0.00, 0.40, 0.25]],
+  ["mammary", [0.95, 0.80, 0.46], [0.86, 0.62, 0.30], [0.52, 0.15, 0.30, 1.40], [1.00, 0.08, 0.00, 0.20], [0.55, 0.00, 0.50, 0.55]],
+  ["lactif", [0.96, 0.86, 0.62], [0.86, 0.70, 0.46], [0.46, 0.20, 0.28, 0.30], [0.00, 0.00, 0.00, 0.00], [1.00, 0.00, 0.30, 0.10]],
+  ["prostate", [0.76, 0.34, 0.28], [0.62, 0.24, 0.20], [0.46, 0.22, 0.28, 0.70], [0.40, 0.12, 0.00, 0.10], [1.20, 0.00, 0.40, 0.25]],
+  ["testis", [0.88, 0.76, 0.70], [0.72, 0.44, 0.42], [0.42, 0.26, 0.26, 0.35], [0.00, 0.25, 0.00, 0.05], [1.20, 0.00, 0.40, 0.20]],
   ["generic", [0.75, 0.55, 0.50], [0.60, 0.25, 0.25], [0.40, 0.45, 0.20, 0.40], [0.20, 0.15, 0.00, 0.05], [1.0, 0.0, 0.40, 0.30]],
 ];
 TYPES.forEach((t, i) => { T[t[0]] = i + 1; });
@@ -75,6 +84,10 @@ export function classifyPart(p, { vessels = false } = {}) {
   if (g === "o_stomach") return /Duodenum/.test(n) ? "duodenum" : /Oesophagus|Esophagus/.test(n) ? "oesoph" : "stomach";
   if (g === "o_intestines") return /Jejunum|Ileum|Small intestine/i.test(n) ? "small" : "colon";
   if (g === "o_bladder") return /Ureter/.test(n) ? "ureter" : "bladder";
+  if (g === "o_spleen") return "spleen";
+  if (g === "o_breast") return /duct/i.test(n) ? "lactif" : "mammary";
+  if (g === "o_repro") return /Uterus/.test(n) ? "uterus" : /Ovary/.test(n) ? "ovary" : /tube|deferens/i.test(n) ? "tube" : /Vagina/.test(n) ? "vagina"
+    : /testis|epididymis/i.test(n) ? "testis" : "prostate";
   if (g === "o_brain") {
     if (/Cerebellum/.test(n)) return "cerebellum";
     if (/ventricle|aqueduct/i.test(n)) return "csf";
@@ -111,18 +124,18 @@ function loadTex(url, aniso) {
 const ROWS = 8;
 const defs = () => Object.entries(T).map(([k, v]) => `#define OT_${k.toUpperCase()} ${v}.0`).join("\n");
 const VERT_DECL = (own) => `
-uniform sampler2D uOrgPart; uniform float uOrgN; ${own ? "uniform mat4 uOrgNode; uniform mat3 uOrgNodeN; varying vec3 vOP, vON;" : ""}
+uniform sampler2D uOrgPart; uniform float uOrgN, uHideEyes; ${own ? "uniform mat4 uOrgNode; uniform mat3 uOrgNodeN; varying vec3 vOP, vON;" : ""}
 attribute vec2 orgAux; varying vec2 vOA; varying float vOT, vOF;`;
 const VERT_MAIN = (own) => `
 {
   vec4 o0 = texture2D(uOrgPart, vec2((floor(partId + 0.5) + 0.5) / uOrgN, 0.5 / ${ROWS}.0));
   vOT = floor(o0.r * 255.0 + 0.5); vOF = floor(o0.g * 255.0 + 0.5); vOA = orgAux;
   ${own ? "vOP = (uOrgNode * vec4(position, 1.0)).xyz; vON = normalize(uOrgNodeN * normal);" : ""}
-  if (abs(vOT - ${T.cornea}.0) < 0.5) transformed = vec3(0.0);   // роговица/передняя камера: схлопываем (вместо discard — сохраняем early-Z)
+  if (abs(vOT - ${T.cornea}.0) < 0.5 || (uHideEyes > 0.5 && (abs(vOT - ${T.sclera}.0) < 0.5 || abs(vOT - ${T.iris}.0) < 0.5 || abs(vOT - ${T.eyeinner}.0) < 0.5))) transformed = vec3(0.0);   // глаза/роговица: схлопываем (вместо discard — сохраняем early-Z)
 }`;
 const FRAG_DECL = (own) => `
 ${defs()}
-uniform sampler2D uOrgPart, uOrgD1, uOrgD2; uniform float uOrgN, uOrgTile, uOrgBump;
+uniform sampler2D uOrgPart, uOrgD1, uOrgD2; uniform float uOrgN, uOrgTile, uOrgBump, uOrgSSS;
 uniform vec3 uOrgFat, uHeartC, uHeartA, uOrgBoxMin, uOrgBoxMax; uniform vec3 uIrisC[2], uIrisN[2], uEyeC[2]; uniform vec2 uIrisR;
 varying vec2 vOA; varying float vOT, vOF;
 ${own ? "varying vec3 vOP, vON;\n#define ORG_P vOP\n#define ORG_N vON" : "#define ORG_P vLP\n#define ORG_N vLN"}
@@ -138,7 +151,7 @@ vec3 oPerturb(vec3 sp, vec3 sn, vec2 dh, float fd) {
   vec3 g = sign(det) * (dh.x * r1 + dh.y * r2); return normalize(abs(det) * sn - g); }`;
 // после metalnessmap_fragment: цвет, шероховатость, высота рельефа, AO
 const FRAG_COLOR = (hi) => `
-float oT = floor(vOT + 0.5); float orgH = 0.0, orgAO = 1.0, orgCC = -1.0, orgCCR = 0.3, orgBumpK = 0.0;
+float oT = floor(vOT + 0.5); float orgH = 0.0, orgAO = 1.0, orgCC = -1.0, orgCCR = 0.3, orgBumpK = 0.0; vec3 orgSSS = vec3(0.0);
 if (oT > 0.5) {
   vec4 rC = oRow(3.0), rC2 = oRow(4.0), M = oRow(5.0), D = oRow(6.0), S = oRow(7.0);
   bool oMod = (oT == OT_TRACHEA || oT == OT_BRONCHUS);
@@ -167,14 +180,14 @@ if (oT > 0.5) {
   } else if (oT == OT_COLON) {                                                    // гаустры, тении, жировые подвески
     vec3 ax = normalize(oRow(1.0).xyz * 2.0 - 1.0), cc = mix(uOrgBoxMin, uOrgBoxMax, oRow(2.0).xyz);
     float al = dot(ORG_P, ax); float hf = fract(al / 0.032 + d1.r * 0.15);
-    float haus = smoothstep(0.0, 0.2, hf) * smoothstep(1.0, 0.8, hf); h += haus * 1.2; c *= mix(0.78, 1.0, haus);
+    float haus = smoothstep(0.0, 0.22, hf) * smoothstep(1.0, 0.78, hf); h += haus * 1.6; c *= mix(0.62, 1.0, haus);
     vec3 rv = ORG_P - cc; rv -= ax * dot(rv, ax); vec3 t1 = normalize(cross(ax, vec3(0.0, 1.0, 0.001))), t2 = cross(ax, t1);
     float th = atan(dot(rv, t2), dot(rv, t1)); float tn = abs(fract(th / 2.0944 + 0.1) - 0.5) * 2.0944 * length(rv);
     float tae = 1.0 - smoothstep(0.003, 0.0055, tn); c = mix(c, c * 1.12 + vec3(0.03, 0.025, 0.02), tae * 0.8); h += tae * 0.3;
-    float app = smoothstep(0.82, 0.95, d2.g) * (1.0 - smoothstep(0.006, 0.016, tn)); c = mix(c, uOrgFat, app); h += app * 0.9;
+    float app = smoothstep(0.90, 0.98, d2.g) * (1.0 - smoothstep(0.004, 0.010, tn)) * S.y * 4.0; c = mix(c, uOrgFat, clamp(app, 0.0, 1.0) * 0.6); h += app * 0.6;
   } else if (oMod) {                                                               // кольца хрящей трахеи/бронхов поверх цвета lungs-state
     vec3 ax = normalize(oRow(1.0).xyz * 2.0 - 1.0); float rf = fract(dot(ORG_P, ax) / (oT == OT_TRACHEA ? 0.0045 : 0.0032));
-    float ring = smoothstep(0.08, 0.3, rf) * smoothstep(0.88, 0.62, rf); c = mix(base * 0.84, base * 1.12 + vec3(0.035, 0.03, 0.028), ring); h += ring * 0.7;
+    float ring = smoothstep(0.08, 0.3, rf) * smoothstep(0.88, 0.62, rf); c = mix(oLin(vec3(0.74, 0.30, 0.26)), oLin(vec3(0.94, 0.89, 0.80)), ring); h += ring * 0.7;   // v2: кремовые кольца + красные промежутки
   } else if (oT == OT_CEREBELLUM) {                                                // фолии мозжечка
     float s = (ORG_P.y + ORG_P.z * 0.35) / 0.0022 + d1.r * 0.6 + d2.r * 0.4; float fa = 1.0 - smoothstep(0.25, 0.6, fwidth(s));
     float fo = sin(s * 6.2832); c *= 1.0 - 0.22 * smoothstep(0.3, 1.0, -fo) * fa; h += (fo * 0.5 + 0.5) * 0.8 * fa;
@@ -196,6 +209,7 @@ if (oT > 0.5) {
   float ca = clamp(cav * S.w * 1.5, 0.0, 1.0); orgAO = 1.0 - ca * 0.8; c *= mix(1.0, 0.6, ca);
   diffuseColor.rgb = oMod ? mix(c, vec3(1.0, 0.78, 0.32), ${hi} * 0.3) : mix(c, vec3(1.0, 0.78, 0.32), ${hi} * 0.65);
   roughnessFactor = rough; orgCC = M.y; orgCCR = M.z; orgBumpK = M.w * 2.0; orgH = h;
+  orgSSS = (oT == OT_SCLERA || oT == OT_IRIS || oT == OT_CORNEA || oT == OT_EYEINNER) ? vec3(0.0) : c * vec3(1.0, 0.62, 0.55) * orgAO;   // v2: подповерхностное рассеяние на тонких краях
 }`;
 const FRAG_NORMAL = `
 { vec2 oDh = clamp(vec2(dFdx(orgH), dFdy(orgH)) * uOrgBump * orgBumpK, -0.35, 0.35);
@@ -205,6 +219,8 @@ const FRAG_CC = `
 if (orgCC >= 0.0) { material.clearcoat = orgCC; material.clearcoatRoughness = min(max(orgCCR, 0.0525) + geometryRoughness, 1.0); }
 #endif`;
 const FRAG_AO = `
+if (oT > 0.5) { float oFr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
+  reflectedLight.indirectDiffuse += orgSSS * (0.10 + 0.55 * oFr) * uOrgSSS; }
 if (oT > 0.5) { reflectedLight.indirectDiffuse *= orgAO; reflectedLight.indirectSpecular *= mix(1.0, orgAO, 0.7); reflectedLight.directDiffuse *= mix(1.0, orgAO, 0.45); }`;
 
 // ───────────────────────────── геометрия: AO-полость и жир по вершинам ─────────────────────────────
@@ -254,14 +270,15 @@ export function createOrgans(opts = {}) {
   const baseUrl = o.baseUrl.endsWith("/") ? o.baseUrl : o.baseUrl + "/";
   const own = !o.lungs;
   const U = {
-    uOrgPart: { value: ph }, uOrgN: { value: 1 }, uOrgD1: { value: ph }, uOrgD2: { value: ph }, uOrgTile: { value: 1 / o.tileMeters }, uOrgBump: { value: o.bump },
+    uOrgPart: { value: ph }, uOrgN: { value: 1 }, uOrgD1: { value: ph }, uOrgD2: { value: ph }, uOrgTile: { value: 1 / o.tileMeters }, uOrgBump: { value: o.bump }, uOrgSSS: { value: o.sss ?? 0.7 },
     uOrgFat: { value: new THREE.Color().setRGB(0.93, 0.76, 0.38, THREE.SRGBColorSpace) }, uHeartC: { value: new THREE.Vector3() }, uHeartA: { value: new THREE.Vector3(0, 1, 0) },
     uOrgBoxMin: { value: new THREE.Vector3() }, uOrgBoxMax: { value: new THREE.Vector3(1, 1, 1) },
     uIrisC: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uIrisN: { value: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)] }, uEyeC: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uIrisR: { value: new THREE.Vector2(0.006, 0.006) },
     uOrgNode: { value: new THREE.Matrix4() }, uOrgNodeN: { value: new THREE.Matrix3() },
+    uHideEyes: { value: 0 },
   };
   const ctl = {
-    uniforms: U, lungs: o.lungs, cacheKey: o.lungs ? "trener-organs+lungs" : (o.vessels ? "trener-organs-vessels" : "trener-organs"), stats: {},
+    uniforms: U, setHideEyes: on => { U.uHideEyes.value = on ? 1 : 0; }, lungs: o.lungs, cacheKey: o.lungs ? "trener-organs2+lungs" : (o.vessels ? "trener-organs2-vessels" : "trener-organs2"), stats: {},
     attach(mesh, parts, { root = null } = {}) {
       const t0 = performance.now();
       if (o.lungs) o.lungs.attach(mesh, parts, { root });   // один вызов подключает и лёгкие

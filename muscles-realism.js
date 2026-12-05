@@ -12,12 +12,16 @@ import * as THREE from "three";
 
 const DEF = {
   baseUrl: "assets/muscles/",
-  belly: [0x7a1c17, 0xa8322a, 0xc4473b],       // тёмная борозда пучка → тело → блик (sRGB)
-  tendon: [0xd6cabb, 0xfaf5ec],                 // сухожилие: тень → перламутр
-  hiPrimary: [0xff8c12, 0xffd23a],              // выбранная мышца: брюшко → сухожильная часть
-  hiSecondary: [0xffb45a, 0xffe09a],            // вторичные мышцы
-  detailTile: 0.072,                            // размер тайла детали в локальных единицах меша (≈ 6 см)
-  stretch: 14.0, tendonStretch: 32.0,            // во сколько раз «растянут» шум вдоль волокна
+  // v2 (реф. 3/4): оранжево-красные мышцы, кремовые сухожилия/фасции, более тонкие и частые волокна
+  belly: [0x8e2616, 0xc8442c, 0xe8714f],       // тёмная борозда пучка → тело → блик (sRGB)
+  tendon: [0xc4b294, 0xe9dcc2],                 // сухожилие/апоневроз: тень → крем
+  hiPrimary: [0xffa21c, 0xffe27a],              // выбранная мышца: ярко-оранжевая/жёлтая + свечение + контур
+  hiSecondary: [0xffc070, 0xffe6b0],            // вторичные мышцы (светло-янтарные)
+  dimOthers: 0.42,                              // при выделении остальные мышцы приглушаются (0 — без приглушения)
+  outline: true, outlinePx: 2.2, outlineColor: 0xffb020,
+  breast: true,                                 // женщина: жировая ткань молочной железы (жёлтая, дольчатая) поверх грудных мышц
+  detailTile: 0.05,                             // размер тайла детали в локальных единицах меша (≈ 4 см)
+  stretch: 18.0, tendonStretch: 36.0,            // во сколько раз «растянут» шум вдоль волокна
   bump: 1.0,
 };
 const ALL = new Set();   // все подключённые контроллеры (male/female) — для setMuscleHighlight без аргумента-цели
@@ -32,10 +36,10 @@ export function createMuscles(opts = {}) {
     uMusStretch: { value: new THREE.Vector2(1 / o.stretch, 1 / o.tendonStretch) }, uMusBump: { value: o.bump },
     uMusBelly: { value: o.belly.map(lin) }, uMusTendon: { value: o.tendon.map(lin) },
     uMusHiP: { value: o.hiPrimary.map(lin) }, uMusHiS: { value: o.hiSecondary.map(lin) },
-    uMusTime: opts.timeUniform || { value: 0 },
+    uMusTime: opts.timeUniform || { value: 0 }, uMusAnySel: { value: 0 }, uMusDim: { value: o.dimOthers },
   };
   const ctl = {
-    cacheKey: "trener-muscles", uniforms: U, parts: null, hiTex: null, mesh: null, ready: false, stats: {},
+    cacheKey: "trener-muscles2", uniforms: U, parts: null, hiTex: null, mesh: null, ready: false, stats: {},
     /** после geo.setAttribute("partId", …) и trimAbsSheath(); hiTex — st.hiTex приложения (общая подсветка) */
     attach(mesh, parts, { sex = "male", hiTex = null, centers = null } = {}) {
       const t0 = performance.now(), geo = mesh.geometry, n = geo.getAttribute("position").count;
@@ -60,6 +64,11 @@ export function createMuscles(opts = {}) {
         for (let i = 0; i < n; i++) { d[i * 4] = planes[i]; d[i * 4 + 1] = planes[n + i]; d[i * 4 + 2] = planes[2 * n + i]; d[i * 4 + 3] = planes[3 * n + i]; }
         at.needsUpdate = true; ctl.ready = true; ctl.stats.bakeMs = Math.round(performance.now() - t0); return true;
       });
+      // v2: следим за подсветкой (приложение пишет hiTex и напрямую) → «есть выделение» + контур
+      let hv = -1; const prevBR = mesh.onBeforeRender;
+      mesh.onBeforeRender = function (...a) { if (prevBR) prevBR.apply(this, a); if (hiTex && hiTex.version !== hv) { hv = hiTex.version; syncSel(ctl); } };
+      if (o.outline && hiTex) { ctl.outline = makeOutline(mesh, hiTex, parts.length, o); mesh.add(ctl.outline); }
+      if (o.breast && sex === "female") loadBreast(o.baseUrl + "breast-female.glb").then(b => { if (b && ctl.mesh === mesh) { ctl.breast = b; (mesh.parent || mesh).add(b); } });
       ctl.stats.attachMs = Math.round(performance.now() - t0);
       return ctl.loaded;
     },
@@ -69,7 +78,9 @@ export function createMuscles(opts = {}) {
     setEnabled(on) { U.uMusOn.value = on ? 1 : 0; },
     /** primary/secondary: индексы частей, имена частей (p.n) или группы (p.g, напр. "m_traps") */
     setHighlight(sel = {}) { writeHi(ctl, sel); },
-    dispose() { ALL.delete(ctl); U.uMusCtr.value?.dispose(); },
+    /** v2: показать/скрыть жировую ткань груди (женщина) */
+    setBreast(on) { if (ctl.breast) ctl.breast.visible = !!on; },
+    dispose() { ALL.delete(ctl); U.uMusCtr.value?.dispose(); ctl.outline?.geometry && ctl.outline.material.dispose(); ctl.breast?.removeFromParent(); },
   };
   return ctl;
 }
@@ -88,7 +99,60 @@ function writeHi(ctl, { primary = [], secondary = [] } = {}) {
   const P = new Set(primary instanceof Set ? primary : [].concat(primary || [])), S = new Set(secondary instanceof Set ? secondary : [].concat(secondary || []));
   const d = ctl.hiTex.image.data; d.fill(0);
   ctl.parts.forEach((p, i) => { const hit = s => s.has(i) || s.has(p.n) || s.has(p.g); d[i * 4] = hit(P) ? 255 : hit(S) ? 95 : 0; });
-  ctl.hiTex.needsUpdate = true;
+  ctl.hiTex.needsUpdate = true; syncSel(ctl);
+}
+function syncSel(ctl) {
+  const d = ctl.hiTex.image.data; let any = 0, pri = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i] > 40) any = 1; if (d[i] > 178) pri = 1; }
+  ctl.uniforms.uMusAnySel.value = any; if (ctl.outline) ctl.outline.visible = !!pri;
+}
+// ── v2: контур выделенных мышц (inverted hull в экранных пикселях; рисуется только при выделении) ──
+function makeOutline(mesh, hiTex, n, o) {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uHi: { value: hiTex }, uN: { value: n }, uPx: { value: o.outlinePx }, uCol: { value: new THREE.Color(o.outlineColor) }, uRes: { value: new THREE.Vector2(800, 1600) } },
+    vertexShader: `attribute float partId; uniform sampler2D uHi; uniform float uN, uPx; uniform vec2 uRes;
+      void main() { float hi = texture2D(uHi, vec2((floor(partId + 0.5) + 0.5) / uN, 0.5)).r;
+        vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        if (hi < 0.7) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        vec3 nv = normalize(normalMatrix * normal); vec2 d = normalize((projectionMatrix * vec4(nv, 0.0)).xy + 1e-5);
+        c.xy += d * uPx * 2.0 / uRes * c.w; gl_Position = c; }`,
+    fragmentShader: `uniform vec3 uCol; void main() { gl_FragColor = vec4(uCol, 1.0); }`,
+    side: THREE.BackSide, depthWrite: true,
+  });
+  const ol = new THREE.Mesh(mesh.geometry, m); ol.visible = false; ol.frustumCulled = false; ol.renderOrder = -1; ol.raycast = () => {};
+  ol.onBeforeRender = (r) => { r.getDrawingBufferSize(m.uniforms.uRes.value); };
+  return ol;
+}
+// ── v2: жировая ткань молочной железы (HRA VH_F, CC BY 4.0) для женской модели в слое «Мышцы» ──
+let breastP = null;
+function loadBreast(url) {
+  return breastP ||= Promise.all([import("./vendor/three/addons/GLTFLoader.js"), import("./vendor/three/addons/meshopt_decoder.module.js")]).then(async ([{ GLTFLoader }, { MeshoptDecoder }]) => {
+    const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder);
+    const g = await l.loadAsync(url); let me = null; g.scene.traverse(x => { if (x.isMesh) me = x; });
+    if (!me) return null;
+    me.material = breastMaterial(); me.raycast = () => {}; me.frustumCulled = false;
+    const grp = new THREE.Group(); grp.add(g.scene); grp.name = "breast-fat"; return grp;
+  }).catch(e => { console.warn("[muscles] breast load failed", e); return null; });
+}
+function breastMaterial() {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: 0xffe2a0 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvBP = position;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec3 vBP;
+      vec3 bh3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+      vec2 bcell(vec3 x) { vec3 i = floor(x), f = fract(x); float d1 = 8.0, d2 = 8.0;
+        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++) { vec3 g = vec3(float(a), float(b), float(c)); vec3 r = g + bh3(i + g) - f; float d = dot(r, r);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+        return vec2(sqrt(d1), sqrt(d2)); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+      vec2 bc = bcell(vBP * 140.0), bc2 = bcell(vBP * 330.0 + 5.0); float lob = smoothstep(0.0, 0.16, bc.y - bc.x), lob2 = smoothstep(0.0, 0.12, bc2.y - bc2.x);
+      float bt = lob * 0.75 + lob2 * 0.25;
+      diffuseColor.rgb = mix(vec3(0.42, 0.20, 0.035), mix(vec3(0.80, 0.52, 0.10), vec3(0.96, 0.78, 0.30), bc.x), bt);`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.7, 0.42, bt);");
+  };
+  m.customProgramCacheKey = () => "trener-muscles2-breast";
+  return m;
 }
 
 let detailP = null;
@@ -137,7 +201,7 @@ const VERT_MAIN = `
 vMusP = position - texelFetch(uMusCtr, ivec2(int(partId + 0.5), 0), 0).xyz; vMusN = objectNormal; vMusF = musOct(musA.xy); vMusM = musA.zw;`;
 const FRAG_DECL = `
 varying vec3 vMusP, vMusN, vMusF; varying vec2 vMusM;
-uniform sampler2D uMusDetail; uniform float uMusOn, uMusTile, uMusBump, uMusTime; uniform vec2 uMusStretch;
+uniform sampler2D uMusDetail; uniform float uMusOn, uMusTile, uMusBump, uMusTime, uMusAnySel, uMusDim; uniform vec2 uMusStretch;
 uniform vec3 uMusBelly[3], uMusTendon[2], uMusHiP[2], uMusHiS[2];
 vec3 musTri(vec3 q, vec3 w) { return texture2D(uMusDetail, q.yz).rgb * w.x + texture2D(uMusDetail, q.zx + vec2(0.37, 0.11)).rgb * w.y + texture2D(uMusDetail, q.xy + vec2(0.71, 0.53)).rgb * w.z; }
 float musHash(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
@@ -155,6 +219,9 @@ if (uMusOn > 0.5) {
   vec3 dt = musTri(q * uMusTile, w);
   musFw = clamp(length(fwidth(vMusP)) * uMusTile * 60.0, 0.0, 1.0); // >~1 → деталь мельче пикселя: гасим рельеф
   float fib = dt.r, bun = dt.g, crs = dt.b;
+  vec2 fq = abs(Nn.x) > abs(Nn.z) ? (abs(Nn.x) > abs(Nn.y) ? q.yz : q.zx) : (abs(Nn.z) > abs(Nn.y) ? q.xy : q.zx);
+  float fine = texture2D(uMusDetail, fq * uMusTile * 2.7 + vec2(0.13, 0.29)).r;               // v2: второй, более мелкий слой фибрилл
+  float fFw = clamp(musFw * 2.7, 0.0, 1.0); fib = mix(fib, fine, 0.5 * (1.0 - fFw));
   musH = mix(fib * 0.45 + bun * 0.55, fib * 0.8 + bun * 0.2, musTen);
   float pv = musHash(floor(vPart + 0.5) + 1.7) - 0.5;              // лёгкий разнобой оттенка соседних мышц
   float tone = clamp(0.5 + (bun - 0.5) * 1.5 + (fib - 0.5) * 0.7 * (1.0 - musFw) + (crs - 0.5) * 0.5 + pv * 0.25, 0.0, 1.0);
@@ -162,6 +229,7 @@ if (uMusOn > 0.5) {
   vec3 tend = mix(uMusTendon[0], uMusTendon[1], clamp(0.35 + (fib - 0.5) * 1.2 + (crs - 0.5) * 0.4, 0.0, 1.0));
   vec3 c = mix(belly, tend, musTen);
   musPri = step(0.7, hi); musSec = step(0.2, hi) * (1.0 - musPri);
+  if (uMusAnySel > 0.5 && musPri + musSec < 0.5) { float lu = dot(c, vec3(0.30, 0.59, 0.11)); c = mix(c, vec3(lu) * vec3(1.0, 0.86, 0.82), uMusDim) * (1.0 - 0.3 * uMusDim); }   // v2: фон приглушён
   if (musPri + musSec > 0.0) {
     vec3 hb = musPri > 0.5 ? uMusHiP[0] : uMusHiS[0], ht = musPri > 0.5 ? uMusHiP[1] : uMusHiS[1];
     musHiC = mix(hb, ht, musTen);
@@ -188,7 +256,7 @@ if (uMusOn > 0.5) {
   vec3 vd = normalize(vViewPosition); float fr = pow(1.0 - clamp(dot(normal, vd), 0.0, 1.0), 2.2);
   vec3 sss = mix(vec3(0.28, 0.025, 0.015), vec3(0.06), musTen) * (0.10 + 0.35 * fr) * musAO;
   float pulse = 0.88 + 0.12 * sin(uMusTime * 3.0);
-  vec3 glow = musHiC * ((musPri > 0.5 ? 0.22 : 0.10) + fr * (musPri > 0.5 ? 0.9 : 0.5)) * pulse;
+  vec3 glow = musHiC * ((musPri > 0.5 ? 0.38 : 0.12) + fr * (musPri > 0.5 ? 1.4 : 0.5)) * pulse;   // v2: ярче — база теперь оранжево-красная
   totalEmissiveRadiance = sss + glow;
 }`;
 const FRAG_AO = `

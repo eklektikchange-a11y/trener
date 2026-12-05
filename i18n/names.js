@@ -46,6 +46,7 @@ export const NAMES = {
     o_brain: N("Головной мозг", "Головний мозок", "Brain"), o_heart: N("Сердце", "Серце", "Heart"), o_lungs: N("Лёгкие", "Легені", "Lungs"),
     o_liver: N("Печень", "Печінка", "Liver"), o_stomach: N("Желудок", "Шлунок", "Stomach"), o_intestines: N("Кишечник", "Кишківник", "Intestines"),
     o_pancreas: N("Поджелудочная железа", "Підшлункова залоза", "Pancreas"), o_kidneys: N("Почки", "Нирки", "Kidneys"), o_bladder: N("Мочевой пузырь", "Сечовий міхур", "Urinary bladder"),
+    o_spleen: N("Селезёнка", "Селезінка", "Spleen"), o_repro: N("Репродуктивные органы", "Репродуктивні органи", "Reproductive organs"), o_breast: N("Молочные железы", "Молочні залози", "Mammary glands"),
     o_eyes: N("Глаза", "Очі", "Eyes"), o_glands: N("Железы", "Залози", "Glands"), o_throat: N("Рот и глотка", "Рот і глотка", "Mouth and throat"),
     arteries: N("Артерии", "Артерії", "Arteries"), veins: N("Вены", "Вени", "Veins"), heart: N("Сердце", "Серце", "Heart"),
     skin: N("Кожа", "Шкіра", "Skin"), hair: N("Волосы", "Волосся", "Hair"), nails: N("Ногти", "Нігті", "Nails"), m_other: N("Другие мышцы", "Інші м'язи", "Other muscles"),

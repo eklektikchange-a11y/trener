@@ -65,8 +65,9 @@ export function buildBodyMap(sex) {
 // ---- таблица заполнения: тип, области, зона, сколько на сторону (или всего), размер (м), выравнивание ----
 // zone: "core" (глубже), "shell" (у поверхности), "any"; t:[от,до] — участок вдоль кости; where(v) — доп. условие
 export const FILLS = [
+  // морковь (кожа/иммунитет) — вдоль плеча, ставится первой, чтобы хватило места
+  { id: "carrot", reg: ["aUp"], per: 4, size: 0.09, fit: 0.011, zone: "any", t: [0.15, 0.8], minf: 0.8 },
   // fit — радиус «толщины» продукта (м), которому нужно место внутри конечности (у длинных предметов он меньше размера)
-  { id: "salmon", reg: ["pelvis", "torso"], n: 3, size: 0.13, fit: 0.028, zone: "any", align: "axisx", where: v => v.z < -0.02 && v.y < 1.1, minf: 0.6 },
   { id: "salmon", reg: ["tUp"], per: 2, size: 0.12, fit: 0.026, zone: "any", align: "axis", where: v => v.z < -0.015, t: [0.1, 0.8], minf: 0.6 },
   { id: "banana", reg: ["tUp"], per: 3, size: 0.13, fit: 0.02, zone: "any", t: [0.1, 0.8], align: "axis", where: v => v.z > -0.005, minf: 0.7 },
   { id: "spinach", reg: ["tUp"], per: 12, size: 0.07, fit: 0.008, zone: "any", t: [0.1, 0.9], minf: 0.8 },
@@ -86,8 +87,6 @@ export const FILLS = [
   { id: "pepper", reg: ["torso", "pelvis"], n: 16, size: 0.045, fit: 0.02, zone: "shell", where: v => v.zr < 0.5 && (v.z > 0.03 || Math.abs(v.x) > 0.1 || v.z < -0.05), minf: 0.6 },
   { id: "pepper", reg: ["aUp"], per: 5, size: 0.04, fit: 0.018, zone: "shell", t: [0, 0.3], minf: 0.5 },
   { id: "oat", reg: ["torso", "pelvis", "neck"], n: 90, size: 0.026, fit: 0.007, zone: "any", where: v => Math.abs(v.x) < 0.022 && v.z < -0.025 && v.y > 0.9 && v.y < 1.5, minf: 0.5 },
-  { id: "carrot", reg: ["torso", "pelvis"], n: 8, size: 0.1, fit: 0.013, zone: "shell", where: v => v.zr < 0.5 && (v.z > 0.03 || Math.abs(v.x) > 0.1), align: "axisx", minf: 0.7 },
-  { id: "carrot", reg: ["aUp"], per: 2, size: 0.09, fit: 0.012, zone: "any", t: [0.1, 0.8], align: "axis", minf: 0.7 },
   { id: "chickpea", reg: ["tUp"], per: 48, size: 0.02, fit: 0.01, zone: "shell", t: [0.0, 0.95], minf: 0.5 },
   { id: "chickpea", v: "pea", reg: ["tLow"], per: 90, size: 0.015, fit: 0.0072, zone: "any", t: [0.05, 1], minf: 0.5 },
   { id: "chickpea", v: "pea", reg: ["aFore"], per: 70, size: 0.013, fit: 0.0065, zone: "any", minf: 0.5 },
@@ -95,13 +94,17 @@ export const FILLS = [
   { id: "chickpea", v: "pea", reg: ["foot"], per: 60, size: 0.012, fit: 0.0055, zone: "any", t: [0, 0.85], minf: 0.45, margin: 0.0025 },
   { id: "chickpea", v: "pea", reg: ["aUp"], per: 24, size: 0.014, fit: 0.007, zone: "any", t: [0.1, 0.95], minf: 0.5 },
   { id: "chickpea", v: "pea", reg: ["torso", "pelvis"], n: 40, size: 0.014, fit: 0.007, zone: "shell", where: v => Math.abs(v.x) > 0.07, minf: 0.5 },
+  // шея и голова: горошек и листья — вдоль шеи, мелкие горошины в челюсти/щеках (внутри стекла)
+  { id: "spinach", reg: ["neck"], n: 5, size: 0.05, fit: 0.007, zone: "any", where: v => v.y < 1.5, minf: 0.7, margin: 0.004 },
+  { id: "chickpea", v: "pea", reg: ["neck"], n: 14, size: 0.012, fit: 0.0055, zone: "any", minf: 0.6, margin: 0.004 },
+  { id: "chickpea", v: "pea", reg: ["head"], n: 22, size: 0.012, fit: 0.0058, zone: "any", where: v => v.y < 1.56 && v.y > 1.505 && Math.abs(v.x) > 0.03, minf: 0.6, margin: 0.004 },
   { id: "chickpea", reg: ["pelvis", "torso"], n: 30, size: 0.02, fit: 0.01, zone: "shell", where: v => Math.abs(v.x) > 0.06 && v.y < 1.1, minf: 0.5 },
 ];
 
 // anchors: органы (позиции сняты с organs-male.glb, как в заставке)
 export const ANCHORS = [
   // грецкий орех — мозг: масштаб 0.9 заставочной модели ≈ 1.0× полости головы в стеклянном теле (muscles-*.glb: x ±0.073, y 1.52–1.68, z −0.07…+0.09 м); целиком внутри, ничего не выступает
-  { id: "walnut", src: "walnut", pos: [-0.001, 1.598, -0.002], rot: [0, 0, 0], scale: 0.9, r: 0.06 },
+  { id: "walnut", src: "walnut", pos: [0, 1.618, -0.012], rot: [0, 0, 0], scale: 1.0, r: 0.065 },
   // глаза — черника (без свечения)
   { id: "blueberry", pos: [0.031, 1.581, 0.083], rot: [0, 0, 0], size: 0.021, r: 0.011 },
   { id: "blueberry", pos: [-0.031, 1.581, 0.083], rot: [0, 0, 0], size: 0.021, r: 0.011 },
@@ -115,12 +118,13 @@ export const ANCHORS = [
   { id: "kidneybean", src: "beanL", pos: [0.06, 1.085, -0.022], rot: [0, 0, -0.12], r: 0.03 },
   { id: "kidneybean", src: "beanR", pos: [-0.06, 1.085, -0.022], rot: [0, 0, 0.12], r: 0.03 },
   { id: "lemon", src: "lemon", pos: [0, 0.862, 0.035], rot: [0, 0, Math.PI / 2], r: 0.035 },
-  { id: "avocado", pos: [0.145, 1.385, 0.03], rot: [0.0, 0.35, 0.5], size: 0.085, r: 0.04 },
-  { id: "avocado", pos: [-0.145, 1.385, 0.03], rot: [0.0, -0.35, -0.5], size: 0.085, r: 0.04 },
+  { id: "avocado", pos: [0.098, 1.36, 0.045], rot: [0.0, 0.35, 0.5], size: 0.085, r: 0.04 },
+  { id: "avocado", pos: [-0.098, 1.36, 0.045], rot: [0.0, -0.35, -0.5], size: 0.085, r: 0.04 },
 ];
 // оливки в печени (правая сторона тела — −X)
 export const LIVER = { c: [-0.05, 1.168, 0.045], r: [0.055, 0.035, 0.04], n: 9, size: 0.03 };
 
+const DENS = 0.62, GAP = 1.3; // плотность ×0.62 (≈ −40 %) и воздух между предметами
 const qFromTo = (from, to) => new THREE.Quaternion().setFromUnitVectors(from, to);
 const LONG = { carrot: "x", egg: "y", almond: "y", olive: "y", oat: "y", spinach: "y", celery: "x", banana: "x", salmon: "x", ginger: "x" };
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -131,7 +135,7 @@ export function planFill(sex, seed = 7) {
   const key = (x, y, z) => ((x / cell) | 0) + "," + ((y / cell) | 0) + "," + ((z / cell) | 0);
   const spheres = [];
   const free = (p, r) => { const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell), cz = Math.floor(p.z / cell), m = Math.ceil((r + 0.06) / cell);
-    for (let dx = -m; dx <= m; dx++) for (let dy = -m; dy <= m; dy++) for (let dz = -m; dz <= m; dz++) { const l = hash.get((cx + dx) + "," + (cy + dy) + "," + (cz + dz)); if (l) for (const s of l) if (s.p.distanceTo(p) < (s.r + r) * 0.82) return false; } return true; };
+    for (let dx = -m; dx <= m; dx++) for (let dy = -m; dy <= m; dy++) for (let dz = -m; dz <= m; dz++) { const l = hash.get((cx + dx) + "," + (cy + dy) + "," + (cz + dz)); if (l) for (const s of l) if (s.p.distanceTo(p) < (s.r + r) * GAP) return false; } return true; };
   const add = (p, r) => { const k = Math.floor(p.x / cell) + "," + Math.floor(p.y / cell) + "," + Math.floor(p.z / cell); const s = { p: p.clone(), r }; (hash.get(k) || hash.set(k, []).get(k)).push(s); spheres.push(s); };
   const inst = {}, put = (id, p, q, s, v) => { (inst[id] || (inst[id] = [])).push({ p: p.clone(), q: q.clone(), s, v }); };
   for (const a of ANCHORS) add(V(a.pos), a.r);
@@ -139,9 +143,14 @@ export function planFill(sex, seed = 7) {
   for (let i = 0, tries = 0; i < LIVER.n && tries < 400; tries++) { const p = new THREE.Vector3(LIVER.c[0] + (R() * 2 - 1) * LIVER.r[0], LIVER.c[1] + (R() * 2 - 1) * LIVER.r[1], LIVER.c[2] + (R() * 2 - 1) * LIVER.r[2]);
     if ((((p.x - LIVER.c[0]) / LIVER.r[0]) ** 2 + ((p.y - LIVER.c[1]) / LIVER.r[1]) ** 2 + ((p.z - LIVER.c[2]) / LIVER.r[2]) ** 2) > 1) continue;
     if (!free(p, LIVER.size * 0.5)) continue; add(p, LIVER.size * 0.5); put("olive", p, new THREE.Quaternion().setFromEuler(new THREE.Euler(R() * 6.28, R() * 6.28, R() * 6.28)), LIVER.size); i++; }
-  const margin = 0.007;
+  const margin = 0.008, G = OCC.grid;
+  const dtAt = (p) => { // трилинейная интерполяция расстояния до поверхности (м); вне решётки — 0
+    const fx = (p.x - G.x0) / G.res - 0.5, fy = (p.y - G.y0) / G.res - 0.5, fz = (p.z - G.z0) / G.res - 0.5, i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz);
+    if (i < 0 || j < 0 || k < 0 || i >= G.nx - 1 || j >= G.ny - 1 || k >= G.nz - 1) return 0; const a = fx - i, b = fy - j, c = fz - k; let r = 0;
+    for (let dz = 0; dz < 2; dz++) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) r += map.dt[(i + dx) + G.nx * ((j + dy) + G.ny * (k + dz))] * (dx ? a : 1 - a) * (dy ? b : 1 - b) * (dz ? c : 1 - c);
+    return r; };
   for (const f of FILLS) {
-    if (!f.size) continue; const sides = f.n != null ? [null] : ["l", "r"], per = f.n != null ? f.n : f.per; if (!per) continue;
+    if (!f.size) continue; const sides = f.n != null ? [null] : ["l", "r"], per = Math.round((f.n != null ? f.n : f.per) * DENS); if (!per) continue;
     for (const side of sides) {
       const cand = map.vox.filter(v => f.reg.includes(v.reg) && (!side || v.side === side) && (!f.t || (v.seg && v.t >= f.t[0] && v.t <= f.t[1])) &&
         (f.zone === "core" ? v.zr > 0.55 : f.zone === "shell" ? v.zr <= 0.55 : true) && (!f.where || f.where(v)));
@@ -150,11 +159,19 @@ export function planFill(sex, seed = 7) {
       for (const v of cand) { if (placed >= per) break;
         const need = (f.fit || f.size * 0.5) * (0.85 + R() * 0.3), room = v.dt - (f.margin ?? margin); if (room < need * (f.minf || 0.5)) continue;
         const sc = Math.min(1, room / need), r = Math.max(need * 1.15, f.size * 0.26) * sc; // ужимаем, чтобы влезть
-        const p = new THREE.Vector3(v.x + (R() - 0.5) * map.res, v.y + (R() - 0.5) * map.res, v.z + (R() - 0.5) * map.res);
+        const p = new THREE.Vector3(v.x + (R() - 0.5) * map.res * 0.6, v.y + (R() - 0.5) * map.res * 0.6, v.z + (R() - 0.5) * map.res * 0.6);
+        const half = need * sc, tol = (f.margin ?? margin);
+        if (dtAt(p) < half * 0.95 + tol) continue; // после сдвига — всё ещё внутри стекла
         if (!free(p, r)) continue;
-        let q; const long = LONG[f.id];
-        if (f.align && v.seg && long) { const q1 = qFromTo(AX[long], v.seg.u), q2 = new THREE.Quaternion().setFromAxisAngle(v.seg.u, R() * 6.28); q = q2.multiply(q1); }
-        else if (f.align === "axisx" && long) { q = qFromTo(AX[long], new THREE.Vector3(1, 0, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(AX.y, (R() - 0.5) * 1.2)); }
+        let q; const long = LONG[f.id], lenH = long ? f.size * sc * 0.5 * 0.85 : 0;
+        if (long && v.seg) { const q1 = qFromTo(AX[long], v.seg.u), q2 = new THREE.Quaternion().setFromAxisAngle(v.seg.u, R() * 6.28); q = q2.multiply(q1);
+          let ok = true; for (const sg of [-1, 1]) { const e = p.clone().addScaledVector(v.seg.u, sg * lenH); if (dtAt(e) < half * 0.8 + tol) ok = false; } if (!ok) continue; }
+        else if (long && f.align === "axisx") { q = qFromTo(AX[long], new THREE.Vector3(1, 0, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(AX.y, (R() - 0.5) * 0.5));
+          let ok = true; for (const sg of [-1, 1]) { const e = p.clone().addScaledVector(AX.x, sg * lenH); if (dtAt(e) < half * 0.8 + tol) ok = false; } if (!ok) continue; }
+        else if (long && f.align === "axisy") { q = qFromTo(AX[long], AX.y).premultiply(new THREE.Quaternion().setFromAxisAngle(AX.y, R() * 6.28));
+          let ok = true; for (const sg of [-1, 1]) { const e = p.clone().addScaledVector(AX.y, sg * lenH); if (dtAt(e) < half * 0.8 + tol) ok = false; } if (!ok) continue; }
+        else if (long) { q = qFromTo(AX[long], AX.y).premultiply(new THREE.Quaternion().setFromAxisAngle(AX.y, R() * 6.28)); // торс и т.п.: вертикально, вдоль тела
+          let ok = true; for (const sg of [-1, 1]) { const e = p.clone().addScaledVector(AX.y, sg * lenH); if (dtAt(e) < half * 0.8 + tol) ok = false; } if (!ok) continue; }
         else q = new THREE.Quaternion().setFromEuler(new THREE.Euler(R() * 6.28, R() * 6.28, R() * 6.28));
         add(p, r); put(f.id, p, q, f.size * (0.85 + R() * 0.3) * sc, f.v); placed++;
       }

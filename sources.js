@@ -5,8 +5,10 @@ export const SOURCES = {
   models: [
     { title: "Z-Anatomy — The open source atlas of anatomy", url: "https://www.z-anatomy.com", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
       used: U("Мышцы, скелет, органы, сосуды, кожа, волосы и ногти", "М'язи, скелет, органи, судини, шкіра, волосся й нігті", "Muscles, skeleton, organs, vessels, skin, hair and nails") },
-    { title: "BodyParts3D — The Database Center for Life Science (DBCLS)", url: "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-      used: U("Головной мозг, сердце, почки, глаза (модели Z-Anatomy также основаны на BodyParts3D)", "Головний мозок, серце, нирки, очі (моделі Z-Anatomy також базуються на BodyParts3D)", "Brain, heart, kidneys, eyes (Z-Anatomy models are also based on BodyParts3D)") },
+    { title: "BodyParts3D — The Database Center for Life Science (DBCLS)", url: "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/", license: "CC BY-SA 2.1 JP", licenseUrl: "https://creativecommons.org/licenses/by-sa/2.1/jp/",
+      used: U("Селезёнка, мужские половые органы; головной мозг, сердце, почки, глаза (модели Z-Anatomy также основаны на BodyParts3D)", "Селезінка, чоловічі статеві органи; головний мозок, серце, нирки, очі (моделі Z-Anatomy також базуються на BodyParts3D)", "Spleen, male reproductive organs; brain, heart, kidneys, eyes (Z-Anatomy models are also based on BodyParts3D)") },
+    { title: "Human Reference Atlas (HuBMAP) — Visible Human Female", url: "https://humanatlas.io", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+      used: U("Матка, яичники, маточные трубы, молочные железы (доли и протоки) — посадка на женскую модель; жир молочной железы", "Матка, яєчники, маткові труби, молочні залози (частки й протоки) — посадка на жіночу модель; жир молочної залози", "Uterus, ovaries, uterine tubes, mammary glands (lobes and ducts) fitted to the female model; breast fat") },
   ],
   software: [
     { title: "three.js", url: "https://threejs.org", license: "MIT", used: U("3D-движок в браузере", "3D-рушій у браузері", "In-browser 3D engine") },

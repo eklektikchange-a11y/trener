@@ -174,7 +174,7 @@ function lemon() { // мочевой пузырь: лимон
 
 // id, построитель, позиция, поворот (x,y,z), масштаб, цвет точки в подписи
 export const FRUITS = [
-  { id: "walnut", organ: "brain", make: walnut, pos: [-0.001, 1.598, -0.002], rot: [0, 0, 0], scale: 0.9, color: "#c99d62" },
+  { id: "walnut", organ: "brain", make: walnut, pos: [0, 1.618, -0.012], rot: [0, 0, 0], scale: 1.0, color: "#c99d62" },
   { id: "berryL", organ: "eyes", make: blueberry, pos: [0.031, 1.581, 0.083], rot: [0, 0, 0], color: "#1a2740" },
   { id: "berryR", organ: "eyes", make: blueberry, pos: [-0.031, 1.581, 0.083], rot: [0, 0, 0], color: "#1a2740" },
   { id: "broccoliL", organ: "lungs", make: () => broccoli(1), pos: [0.07, 1.305, -0.004], rot: [0, 0, 0], color: "#3f7d2e" },
