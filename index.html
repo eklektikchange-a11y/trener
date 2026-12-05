@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
-<body>
+<body data-mode="atlas">
 <div id="bg"></div>
 <canvas id="scene"></canvas>
 
@@ -31,21 +31,22 @@
     <div class="spec" id="spec"></div>
   </div>
 </header>
-<nav class="layers" id="layers"></nav>
 <div class="rail" id="rail">
   <button class="rbtn" id="infoBtn" data-i18n-attr="aria-label:btn.info;title:btn.info">ⓘ</button>
   <button class="rbtn lang" id="langBtn" data-i18n-attr="aria-label:btn.lang;title:btn.lang"><span id="langCode">RU</span></button>
-  <div class="langpop" id="langPop" hidden></div>
+  <button class="rbtn snd" id="muteBtn" aria-pressed="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/><g class="w"><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.5 7a7 7 0 0 1 0 10"/></g><g class="x"><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></g></svg></button>
+  <i class="rsep lay"></i>
+  <nav class="layers" id="layers"></nav>
+  <i class="rsep"></i>
+  <button class="rbtn" id="listBtn" data-i18n-attr="aria-label:search.btn;title:search.btn"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
+  <button class="rbtn" id="layersBtn" data-i18n-attr="aria-label:layers.btn;title:layers.btn"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5" opacity=".6"/></svg></button>
 </div>
+<div class="langpop" id="langPop" hidden></div>
 <button class="rbtn zen" id="zenBtn" data-i18n-attr="aria-label:btn.zen;title:btn.zen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="ex"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g><g class="co"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g></svg></button>
 <div class="hint" id="hint" data-i18n="hint">Крутите модель пальцем · коснитесь любой структуры</div>
 <div class="loader" id="loader" hidden><span class="spin"></span><span id="loaderText" data-i18n="loading.short">Загрузка…</span></div>
 <div class="flowcap" id="flowcap" hidden data-i18n-html="flow"></div>
 
-<div class="fabs">
-  <button class="fab" id="listBtn" data-i18n="search.btn">☰ Поиск</button>
-  <button class="fab" id="layersBtn">◧ <span data-i18n="layers.btn">Слои</span></button>
-</div>
 <nav class="tabs">
   <button class="tab on" data-tab="atlas" data-i18n="tab.atlas">🧍 Атлас</button>
   <button class="tab" data-tab="train" data-i18n="tab.train">🏋️ Тренировки</button>
@@ -53,7 +54,7 @@
 </nav>
 
 <section class="sheet" id="sheet" aria-hidden="true">
-  <div class="grab"></div>
+  <div class="grab" id="sheetGrab" role="separator" aria-orientation="horizontal" data-i18n-attr="aria-label:sheet.resize"><i></i></div>
   <button class="close" id="sheetClose" data-i18n-attr="aria-label:close">✕</button>
   <div class="sheet-body" id="sheetBody"></div>
 </section>

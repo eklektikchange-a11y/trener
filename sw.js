@@ -1,5 +1,5 @@
-const CACHE = "trener-v5";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "data1.js", "data2.js", "data3.js", "info.js", "cards.js", "names_ru.js", "sources.js", "i18n/i18n.js", "i18n/ui.js", "i18n/names.js", "i18n/content-uk.js", "i18n/content-en.js", "manifest.webmanifest",
+const CACHE = "trener-v6";
+const ASSETS = ["./", "index.html", "style.css", "app.js", "data1.js", "data2.js", "data3.js", "info.js", "cards.js", "names_ru.js", "sources.js", "persona.js", "sfx.js", "env.js", "textures/male-tattoos.webp", "sfx/visit.mp3", "sfx/visit_off.mp3", "sfx/satpwr.mp3", "sfx/satpwr_off.mp3", "sfx/search.mp3", "sfx/home.mp3", "sfx/astro_in.mp3", "sfx/astro_close.mp3", "i18n/i18n.js", "i18n/ui.js", "i18n/names.js", "i18n/content-uk.js", "i18n/content-en.js", "manifest.webmanifest",
   "vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/OrbitControls.js", "vendor/three/addons/RoomEnvironment.js",
   "vendor/three/addons/GLTFLoader.js", "vendor/three/addons/meshopt_decoder.module.js", "vendor/three/utils/BufferGeometryUtils.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png?v=4", "icons/favicon-32.png", "favicon.ico"];

@@ -11,6 +11,8 @@ import { GROUP_CARDS, GROUP_NAMES, PART_CARDS } from "./cards.js";
 import { ruName } from "./names_ru.js";
 import { t, nm, tc, lang, setLang, onLang, LANGS, applyStatic } from "./i18n/i18n.js";
 import { SOURCES } from "./sources.js";
+import { sfx, isMuted, setMuted } from "./sfx.js";
+import { PERSONA, skinZone, personaColor, personaUniforms, PERSONA_VERT_DECL, PERSONA_VERT, PERSONA_FRAG_DECL, makeEyes, makeHairExtras } from "./persona.js";
 
 // ---------- конфиг ----------
 export const SPECS = { male: { height: 180, weight: 85 }, female: { height: 168, weight: 60 } }; // рост/вес моделей
@@ -70,9 +72,9 @@ const rim2 = new THREE.DirectionalLight(0xffb070, 0.8); rim2.position.set(2.5, 1
   gr.addColorStop(0, "rgba(143,220,255,0.35)"); gr.addColorStop(0.45, "rgba(90,168,255,0.12)"); gr.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.002; scene.add(disc);
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.002; scene.add(disc); scene.userData.disc = disc;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.63, 96), new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.35 }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.003; scene.add(ring);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.003; scene.add(ring); scene.userData.ring = ring;
 }
 const roots = {};
 for (const s of ["male", "female"]) { const g = new THREE.Group(); g.scale.setScalar(SPECS[s].height / 100 / MODEL_HEIGHT); g.visible = s === "male"; scene.add(g); roots[s] = g; }
@@ -99,15 +101,17 @@ function makeTex(n, fill) {
 }
 function patch(mat, st) {
   mat.onBeforeCompile = (sh) => {
+    if (st.persona) Object.assign(sh.uniforms, st.persona);
     Object.assign(sh.uniforms, U, { uPartColor: { value: st.colorTex }, uPartHi: { value: st.hiTex }, uN: { value: st.parts.length },
       uHeartMin: { value: st.heartMin }, uHeartMax: { value: st.heartMax }, uHeart: { value: st.heartLocal }, uHeartW: st.heartW });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float partId; varying float vPart; varying vec3 vWPos; uniform float uBeat, uHeartMin, uHeartMax; uniform vec3 uHeart;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = partId; if (partId >= uHeartMin && partId <= uHeartMax) transformed = uHeart + (transformed - uHeart) * (1.0 + uBeat);")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;" + (st.persona ? PERSONA_VERT : ""));
+    if (st.persona) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + PERSONA_VERT_DECL);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vPart; varying vec3 vWPos; uniform sampler2D uPartColor, uPartHi; uniform float uN, uTime, uFlow; uniform vec3 uHeartW;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\nvec2 puv = vec2((floor(vPart + 0.5) + 0.5) / uN, 0.5); vec4 pc = texture2D(uPartColor, puv); float hi = texture2D(uPartHi, puv).r; diffuseColor.rgb = mix(pc.rgb, vec3(1.0, 0.78, 0.32), hi * 0.65);")
+      .replace("#include <common>", "#include <common>\n" + (st.persona ? PERSONA_FRAG_DECL : "") + "\nvarying float vPart; varying vec3 vWPos; uniform sampler2D uPartColor, uPartHi; uniform float uN, uTime, uFlow; uniform vec3 uHeartW;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\nvec2 puv = vec2((floor(vPart + 0.5) + 0.5) / uN, 0.5); vec4 pc = texture2D(uPartColor, puv); float hi = texture2D(uPartHi, puv).r; " + (st.persona ? "pc.rgb = personaApply(pc.rgb, floor((pc.a - 0.3) * 10.0 + 0.5));" : "") + "diffuseColor.rgb = mix(pc.rgb, vec3(1.0, 0.78, 0.32), hi * 0.65);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         totalEmissiveRadiance += hi * vec3(1.0, 0.5, 0.08) * (0.45 + 0.2 * sin(uTime * 4.0));
         if (uFlow > 0.5) { float dir = pc.a > 0.75 ? 1.0 : (pc.a < 0.25 ? -1.0 : 0.0);
@@ -138,22 +142,43 @@ function trimAbsSheath(geo, parts) {
 // Женская модель — морф мужского атласа: убираем мужские наружные половые органы в урогенитальной
 // области (вершины прижимаются к гладкой поверхности между лобком и промежностью).
 // В узле glTF: локальная Y — «вперёд», локальная Z — высота (со знаком минус).
-function flattenGroin(geo, parts) {
-  // Мужские наружные половые органы в атласе входят в «урогенитальную область» кожи. Для женской модели
-  // убираем треугольники этой области, лежащие ниже лобка (верхние 25% области остаются как лобок).
-  const idx = geo.index; if (!idx) return;
-  const pos = geo.getAttribute("position"), pid = geo.getAttribute("partId");
+function flattenGroin(geo, parts, node) {
+  // Женская модель — адаптация мужского атласа: мужские наружные половые органы входят в «урогенитальную
+  // область» кожи. Прижимаем эти вершины к гладкой поверхности лобка/промежности (её закрывает купальник).
+  const pos = geo.getAttribute("position"), pid = geo.getAttribute("partId"), nor = geo.getAttribute("normal");
   const ids = new Set(parts.map((p, i) => /^Urogenital region/.test(p.n) ? i : -1).filter(i => i >= 0));
   if (!ids.size) return;
-  let z0 = Infinity, z1 = -Infinity;
-  for (let i = 0; i < pos.count; i++) if (ids.has(Math.round(pid.getX(i)))) { const z = pos.getZ(i); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const cut = z0 + (z1 - z0) * 0.25; // Z растёт вниз
-  const a = idx.array, keep = [];
-  for (let t = 0; t < a.length; t += 3) {
-    if (ids.has(Math.round(pid.getX(a[t]))) && pos.getZ(a[t]) > cut && pos.getZ(a[t + 1]) > cut && pos.getZ(a[t + 2]) > cut) continue;
-    keep.push(a[t], a[t + 1], a[t + 2]);
+  node.updateMatrix(); const M = node.matrix, Mi = M.clone().invert(), v = new THREE.Vector3(), moved = [], region = [];
+  for (let i = 0; i < pos.count; i++) {
+    if (!ids.has(Math.round(pid.getX(i)))) continue;
+    region.push(i);
+    v.fromBufferAttribute(pos, i).applyMatrix4(M);
+    const y0 = v.y, z0 = v.z;
+    v.y = Math.max(v.y, 0.742);
+    const t = THREE.MathUtils.smoothstep(v.y, 0.742, 0.845), xr = Math.min(1, Math.abs(v.x) / 0.038);
+    const target = -0.005 + 0.083 * Math.pow(t, 0.7) - 0.012 * xr * xr;
+    v.z = Math.min(v.z, target); v.x *= 1 - 0.25 * (1 - t);
+    if (v.y !== y0 || v.z !== z0) { v.applyMatrix4(Mi); pos.setXYZ(i, v.x, v.y, v.z); moved.push(i); }
   }
-  geo.setIndex(keep);
+  // мембрана: лапласово сглаживание внутренних вершин области (граница со смежными областями закреплена)
+  const key = i => pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
+  const other = new Set(); for (let i = 0; i < pos.count; i++) if (!ids.has(Math.round(pid.getX(i)))) other.add(key(i));
+  const mov = new Set(region.filter(i => !other.has(key(i)))), idx = geo.index.array, nb = new Map();
+  for (let f = 0; f < idx.length; f += 3) for (let k = 0; k < 3; k++) { const a = idx[f + k]; if (!mov.has(a)) continue; if (!nb.has(a)) nb.set(a, new Set()); nb.get(a).add(idx[f + (k + 1) % 3]); nb.get(a).add(idx[f + (k + 2) % 3]); }
+  // объединяем дубликаты вершин по позиции (швы внутри области)
+  const groups = new Map(); for (const i of mov) { const k = key(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
+  const reps = [...groups.values()], P = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { P[i * 3] = pos.getX(i); P[i * 3 + 1] = pos.getY(i); P[i * 3 + 2] = pos.getZ(i); }
+  for (let it = 0; it < 80; it++) for (const g of reps) {
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    for (const i of g) for (const j of nb.get(i) || []) { sx += P[j * 3]; sy += P[j * 3 + 1]; sz += P[j * 3 + 2]; n++; }
+    if (!n) continue; for (const i of g) { P[i * 3] = sx / n; P[i * 3 + 1] = sy / n; P[i * 3 + 2] = sz / n; }
+  }
+  for (const i of mov) pos.setXYZ(i, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+  moved.length = 0; moved.push(...region);
+  pos.needsUpdate = true;
+  const tmp = new THREE.BufferGeometry(); tmp.setAttribute("position", pos); tmp.setIndex(geo.index); tmp.computeVertexNormals();
+  const tn = tmp.getAttribute("normal"); for (const i of moved) nor.setXYZ(i, tn.getX(i), tn.getY(i), tn.getZ(i)); nor.needsUpdate = true; tmp.dispose();
 }
 function smoothSeams(geo, parts) {
   const pos = geo.getAttribute("position"), nor = geo.getAttribute("normal"), pid = geo.getAttribute("partId");
@@ -190,12 +215,12 @@ function loadLayer(s, layer) {
     const geo = mesh.geometry;
     geo.setAttribute("partId", geo.getAttribute("_partid")); geo.deleteAttribute("_partid");
     if (layer === "muscles") trimAbsSheath(geo, parts);
-    if (layer === "skin" && s === "female") flattenGroin(geo, parts);
+    if (layer === "skin" && s === "female") flattenGroin(geo, parts, mesh);
     if (layer === "skin") smoothSeams(geo, parts);
     const n = parts.length;
     const colorTex = makeTex(n, d => parts.forEach((p, i) => {
-      const c = new THREE.Color(colorOf(layer, p)); d[i * 4] = c.r * 255; d[i * 4 + 1] = c.g * 255; d[i * 4 + 2] = c.b * 255;
-      d[i * 4 + 3] = p.g === "arteries" ? 255 : p.g === "veins" ? 0 : 128;
+      const c = new THREE.Color(layer === "skin" ? personaColor(s, p, colorOf(layer, p)) : colorOf(layer, p)); d[i * 4] = c.r * 255; d[i * 4 + 1] = c.g * 255; d[i * 4 + 2] = c.b * 255;
+      d[i * 4 + 3] = layer === "skin" ? Math.round((0.3 + skinZone(p) * 0.1) * 255) : p.g === "arteries" ? 255 : p.g === "veins" ? 0 : 128;
     }));
     const hiTex = makeTex(n, () => {});
     // центры частей (локальные координаты) и сердце
@@ -209,6 +234,16 @@ function loadLayer(s, layer) {
     if (heartIds.length) { heartIds.forEach(i => st2.heartLocal.add(centers[i])); st2.heartLocal.divideScalar(heartIds.length); }
     const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: layer === "skeleton" ? 0.55 : 0.45, clearcoat: layer === "skin" ? 0.2 : 0.35, clearcoatRoughness: 0.4,
       sheen: layer === "muscles" ? 0.35 : 0, sheenColor: 0xff9a9a });
+    if (layer === "skin") {
+      mesh.updateMatrix();
+      st2.persona = personaUniforms(s, null); st2.persona.uNode.value.copy(mesh.matrix);
+      const P = PERSONA[s];
+      if (P.tattoos) new THREE.TextureLoader().load(P.tattoos, tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; st2.persona.uTat.value = tx; st2.persona.uTatOn.value = 1; });
+      const extras = new THREE.Group(); extras.add(makeEyes(P.iris));
+      if (P.ponytail) extras.add(makeHairExtras(P.hair, P.headband));
+      gltf.scene.add(extras); st2.extras = [];
+      extras.traverse(o => { if (o.isMesh) st2.extras.push(o.material); });
+    }
     patch(mat, st2);
     mesh.material = mat; mesh.userData.layer = layer; mesh.frustumCulled = false;
     st2.mesh = mesh; st2.mat = mat;
@@ -223,7 +258,8 @@ function loadLayer(s, layer) {
 function applyLayers() {
   for (const s of ["male", "female"]) for (const l of LAYER_ORDER) { const st = L[s][l]; if (st) st.holder.visible = layerOn[l]; }
   const inner = layerOn.muscles || layerOn.skeleton || layerOn.organs || layerOn.vessels;
-  for (const s of ["male", "female"]) { const sk = L[s].skin; if (sk) { sk.mat.transparent = inner; sk.mat.opacity = inner ? 0.3 : 1; sk.mat.depthWrite = !inner; sk.mesh.renderOrder = inner ? 10 : 0; sk.mat.needsUpdate = true; } }
+  for (const s of ["male", "female"]) { const sk = L[s].skin; if (sk) { sk.mat.transparent = inner; sk.mat.opacity = inner ? 0.3 : 1; sk.mat.depthWrite = !inner; sk.mesh.renderOrder = inner ? 10 : 0; sk.mat.needsUpdate = true;
+    for (const m of sk.extras || []) { m.transparent = inner; m.opacity = inner ? 0.3 : 1; m.depthWrite = !inner; m.needsUpdate = true; } } }
   document.querySelectorAll(".lchip[data-l]").forEach(c => c.classList.toggle("on", layerOn[c.dataset.l]));
   document.querySelectorAll(".sw[data-l]").forEach(c => c.classList.toggle("on", layerOn[c.dataset.l]));
   U.uFlow.value = layerOn.vessels ? 1 : 0;
@@ -232,7 +268,7 @@ function applyLayers() {
 }
 let flowcapClosed = false;
 $("#flowcap").onclick = () => { flowcapClosed = true; $("#flowcap").hidden = true; };
-function setLayer(l, on) { layerOn[l] = on; applyLayers(); hideHint(); }
+function setLayer(l, on) { if (layerOn[l] !== on) sfx(on ? "on" : "off", 0.8); layerOn[l] = on; applyLayers(); hideHint(); }
 
 // ---------- выделение ----------
 let sel = null; // { layer, id, group, muscle }
@@ -240,7 +276,9 @@ function applyHighlight() {
   for (const s of ["male", "female"]) for (const l of LAYER_ORDER) {
     const st = L[s][l]; if (!st) continue;
     const d = st.hiTex.image.data; d.fill(0);
-    if (sel && sel.layer === l) {
+    if (sel && sel.ex && l === "muscles") {
+      st.parts.forEach((p, i) => { d[i * 4] = sel.ex.pm.has(p.g) ? 255 : sel.ex.sm.has(p.g) ? 95 : 0; });
+    } else if (sel && sel.layer === l) {
       st.parts.forEach((p, i) => { if (sel.muscle ? p.g === sel.group : (sel.groupAll ? p.g === sel.group : (p.n === sel.name))) d[i * 4] = 255; });
     }
     st.hiTex.needsUpdate = true;
@@ -305,17 +343,48 @@ canvas.addEventListener("pointerup", e => {
 function hideHint() { $("#hint").classList.add("off"); }
 setTimeout(hideHint, 6000);
 function openSheet() {
+  sfx($("#sheet").classList.contains("open") ? "card" : "open", 0.8);
   $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false");
   document.body.classList.add("sheet-open"); $("#sheetBody").scrollTop = 0;
-  viewOffsetTarget = $("#sheet").offsetHeight * 0.5;
+  viewOffsetTarget = sheetShift($("#sheet").offsetHeight);
 }
 function closeSheet() {
+  if ($("#sheet").classList.contains("open")) sfx("close", 0.8);
   sel = null; applyHighlight();
   $("#sheet").classList.remove("open"); $("#sheet").setAttribute("aria-hidden", "true");
   document.body.classList.remove("sheet-open"); viewOffsetTarget = 0;
-  if (!$("#train").classList.contains("open")) setTab("atlas");
+  if (mode === "atlas") setTab("atlas");
 }
 $("#sheetClose").onclick = closeSheet;
+// выключатель звука (помнится)
+function renderMute() { const m = isMuted(); $("#muteBtn").classList.toggle("off", m); $("#muteBtn").setAttribute("aria-pressed", String(!m)); const k = m ? "btn.soundOff" : "btn.soundOn"; $("#muteBtn").title = t(k); $("#muteBtn").setAttribute("aria-label", t(k)); }
+$("#muteBtn").onclick = () => { setMuted(!isMuted()); renderMute(); sfx("on", 0.7); };
+// ---------- шторка: перетаскивание за ручку, высота без «шагов», запоминается ----------
+const SHEET_KEY = "trener-sheet-h";
+function sheetShift(h) { return Math.min(h, window.innerHeight * 0.62) * 0.5; }
+const sheetMin = () => 90, sheetMax = () => Math.round(window.innerHeight * 0.9 - (parseFloat(getComputedStyle($("#sheet")).bottom) || 0));
+function setSheetH(h, save) {
+  h = Math.round(Math.min(sheetMax(), Math.max(sheetMin(), h)));
+  $("#sheet").style.height = h + "px";
+  if ($("#sheet").classList.contains("open")) viewOffsetTarget = sheetShift(h);
+  if (save) try { localStorage.setItem(SHEET_KEY, String(h)); } catch (e) {}
+  return h;
+}
+{ const v = parseFloat(localStorage.getItem(SHEET_KEY)); if (v > 0) setSheetH(v); }
+(() => {
+  const grab = $("#sheetGrab"), sh = $("#sheet"); let drag = null;
+  const start = (y, id) => { drag = { y, h: sh.getBoundingClientRect().height, id }; sh.classList.add("dragging"); };
+  const move = y => { if (drag) { const h = setSheetH(drag.h + (drag.y - y)); viewOffset = viewOffsetTarget; resize(); drag.cur = h; } };
+  const end = () => { if (!drag) return; setSheetH(sh.getBoundingClientRect().height, true); drag = null; sh.classList.remove("dragging"); };
+  grab.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); start(e.clientY, e.pointerId); try { grab.setPointerCapture(e.pointerId); } catch (_) {} });
+  grab.addEventListener("pointermove", e => { if (drag && e.pointerId === drag.id) { e.preventDefault(); e.stopPropagation(); move(e.clientY); } });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) grab.addEventListener(t, e => { e.stopPropagation(); end(); });
+  // запасной путь для старых WebKit без pointer events
+  grab.addEventListener("touchstart", e => { if (!window.PointerEvent) { start(e.touches[0].clientY, "t"); } e.stopPropagation(); }, { passive: true });
+  grab.addEventListener("touchmove", e => { e.preventDefault(); e.stopPropagation(); if (!window.PointerEvent) move(e.touches[0].clientY); }, { passive: false });
+  grab.addEventListener("touchend", e => { e.stopPropagation(); if (!window.PointerEvent) end(); });
+  window.addEventListener("resize", () => { const v = parseFloat(sh.style.height); if (v) setSheetH(v); });
+})();
 const ul = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
 const sec = (t, body, open = false) => `<details class="sec" ${open ? "open" : ""}><summary>${esc(t)}</summary>${body}</details>`;
 const DISCLAIMER = () => `<div class="disclaimer">${esc(t("disclaimer"))}</div>`;
@@ -324,6 +393,13 @@ function selectPart(st, id) {
   const p = st.parts[id];
   const mg = p.g.startsWith("m_") ? p.g.slice(2) : null;
   const muscle = mg && BY_ID[mg] ? BY_ID[mg] : null;
+  if (muscle) setFocus(muscle.id);
+  if (mode !== "atlas") {
+    if (!muscle) return;
+    curEx = null; showFocus(false);
+    focusOn(st, st.parts.map((q, i) => q.g === p.g ? i : -1).filter(i => i >= 0));
+    renderModeSheet(); openSheet(); return;
+  }
   sel = { layer: st.layer, id, group: p.g, name: p.n, muscle: !!muscle };
   applyHighlight();
   const ids = st.parts.map((q, i) => (muscle ? q.g === p.g : q.n === p.n) ? i : -1).filter(i => i >= 0);
@@ -334,6 +410,8 @@ function selectPart(st, id) {
 }
 function selectMuscleGroup(id) {
   const m = BY_ID[id]; if (!m) return;
+  setFocus(id);
+  if (mode !== "atlas") { curEx = null; renderModeSheet(); openSheet(); loadLayer(sex, "muscles").then(() => showFocus(true)); return; }
   if (!layerOn.muscles) setLayer("muscles", true);
   loadLayer(sex, "muscles").then(st => {
     if (!st) return;
@@ -368,17 +446,24 @@ function exCard(e) {
       <div class="tags"><span class="tag">${esc(nm("eq", e.eq))}</span><span class="tag l${e.lvl}">${esc(nm("lvl", e.lvl))}</span><span class="tag sets">${esc(e.sets)}</span></div>
     </button>
     <div class="ex-b">
+      <div class="ex-demo" data-demo="${e.id}" aria-label="${esc(t("ex.demoT"))}"><div class="demo-ph"><span class="play">▶</span><span>${esc(t("ex.demo"))}</span></div></div>
       <div class="exm"><b>${esc(t("ex.pm"))}:</b> ${esc(mlist(e.pm))}${e.sm.length ? `<br><b>${esc(t("ex.sm"))}:</b> ${esc(mlist(e.sm))}` : ""}</div>
       <h4>${esc(t("ex.tech"))}</h4><ol>${tc(`ex.${e.id}.steps`, e.steps).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
       <h4>${esc(t("ex.mist"))}</h4>${ul(tc(`ex.${e.id}.mistakes`, e.mistakes))}
       <div class="exloc">${e.loc.map(l => `<span class="tag">${esc(t("loc." + l))}</span>`).join("")}</div>
-      <button class="crumb btn exshow" data-m="${e.pm[0]}">${esc(t("ex.show"))}</button>
+      ${mode === "atlas" ? `<button class="crumb btn exshow" data-m="${e.pm[0]}">${esc(t("ex.show"))}</button>` : `<div class="note">${esc(t("ex.hl"))}</div>`}
     </div>
   </div>`;
 }
 function bindEx(root) {
-  root.querySelectorAll(".ex-h").forEach(b => b.onclick = () => b.parentElement.classList.toggle("open"));
-  root.querySelectorAll(".exshow").forEach(b => b.onclick = () => { closeTrain(); selectMuscleGroup(b.dataset.m); });
+  root.querySelectorAll(".ex-h").forEach(b => b.onclick = () => {
+    const card = b.parentElement, open = !card.classList.contains("open");
+    root.querySelectorAll(".ex.open").forEach(x => x !== card && x.classList.remove("open"));
+    card.classList.toggle("open", open); sfx(open ? "card" : "off", 0.5);
+    if (open) { curEx = card.dataset.ex; highlightExercise(EX_BY_ID[curEx]); playExerciseDemo(curEx); }
+    else { curEx = null; if (mode === "atlas") { if (curMuscle) { sel = { layer: "muscles", group: "m_" + curMuscle.id, muscle: true }; applyHighlight(); } } else showFocus(false); }
+  });
+  root.querySelectorAll(".exshow").forEach(b => b.onclick = () => selectMuscleGroup(b.dataset.m));
 }
 
 // ---------- Тренировки ----------
@@ -397,8 +482,114 @@ function renderTrain() {
   body.querySelectorAll(".tg-h").forEach(b => b.onclick = () => { const g = b.parentElement; g.classList.toggle("open"); trainOpenGroup = g.classList.contains("open") ? g.dataset.m : null; });
   bindEx(body);
 }
-function openTrain() { closeSheet(); closeList(); renderTrain(); $("#train").classList.add("open"); $("#train").setAttribute("aria-hidden", "false"); setTab("train"); }
-function closeTrain() { $("#train").classList.remove("open"); $("#train").setAttribute("aria-hidden", "true"); setTab("atlas"); }
+function openTrain() { setMode("train"); }
+function closeTrain() { setMode("atlas"); }
+
+// ---------- режимы: Атлас · Тренировки · Питание (общий выбор мышцы) ----------
+let mode = "atlas", curEx = null, atlasLayers = null;
+const FOCUS_KEY = "trener-focus";
+let focus = (() => { try { const v = localStorage.getItem(FOCUS_KEY); return BY_ID[v] ? v : null; } catch { return null; } })();
+const EX_BY_ID = Object.fromEntries(MUSCLES.flatMap(m => m.ex.map(e => [e.id, e])));
+function setFocus(id) { focus = BY_ID[id] ? id : null; try { localStorage.setItem(FOCUS_KEY, focus || ""); } catch {} }
+function setMode(k) {
+  if (!["atlas", "train", "food"].includes(k)) k = "atlas";
+  closeList(); $("#train").classList.remove("open"); $("#train").setAttribute("aria-hidden", "true");
+  const prev = mode; mode = k; document.body.dataset.mode = k; setTab(k); curEx = null;
+  if (k === "atlas") {
+    if (atlasLayers) { Object.assign(layerOn, atlasLayers); atlasLayers = null; applyLayers(); }
+    if (prev !== "atlas") closeSheet();
+    return;
+  }
+  // мышечный вид: только мышцы, без кнопок слоёв
+  if (!atlasLayers) atlasLayers = { ...layerOn };
+  for (const l of LAYER_ORDER) layerOn[l] = l === "muscles";
+  applyLayers();
+  renderModeSheet(); openSheet();
+  loadLayer(sex, "muscles").then(() => showFocus(prev === "atlas" || prev !== k));
+}
+function showFocus(move) {
+  const st = L[sex].muscles;
+  if (!focus) { sel = null; applyHighlight(); return; }
+  sel = { layer: "muscles", group: "m_" + focus, muscle: true }; applyHighlight();
+  if (!move || !st) return;
+  const ids = st.parts.map((q, i) => q.g === "m_" + focus ? i : -1).filter(i => i >= 0);
+  if (ids.length) focusOn(st, ids);
+  const wantBack = BY_ID[focus].side === "back"; if (wantBack !== facingBack()) rotateTo(wantBack ? Math.PI : 0);
+}
+function highlightExercise(e) {
+  if (!e) return;
+  sel = { layer: "muscles", ex: { pm: new Set(e.pm.map(x => "m_" + x)), sm: new Set(e.sm.map(x => "m_" + x)) } }; applyHighlight();
+}
+// Задел под анимации: модуль анимаций слушает "trener:exercise-demo", вызывает preventDefault()
+// и рисует демонстрацию в detail.slot (.ex-demo). Пока обработчика нет — остаётся заглушка.
+function playExerciseDemo(exerciseId) {
+  const slot = document.querySelector(`.ex-demo[data-demo="${exerciseId}"]`);
+  const ev = new CustomEvent("trener:exercise-demo", { detail: { exerciseId, exercise: EX_BY_ID[exerciseId] || null, slot, sex }, cancelable: true });
+  const handled = !window.dispatchEvent(ev);
+  if (slot) slot.classList.toggle("ready", handled);
+  return handled;
+}
+window.playExerciseDemo = playExerciseDemo;
+const ZONES = [...new Set(MUSCLES.map(m => m.zone))];
+const locChips = () => `<div class="chips locseg">${LOCS.map(k => `<button class="chip ${loc === k ? "on" : ""}" data-f="${k}">${esc(t("loc." + k))}</button>`).join("")}</div>`;
+const groupChips = () => ZONES.map(z => `<div class="gz"><div class="gz-t">${esc(nm("zone", z))}</div><div class="chips">${MUSCLES.filter(m => m.zone === z).map(m => `<button class="chip ${focus === m.id ? "on" : ""}" data-pick="${m.id}">${esc(MN(m))}</button>`).join("")}</div></div>`).join("");
+function bindPick(root) {
+  root.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { sfx("card", 0.6); selectMuscleGroup(b.dataset.pick); });
+}
+function renderModeSheet() { if (mode === "train") renderTrainSheet(); else if (mode === "food") renderFoodSheet(); }
+// плитка упражнения (сетка 2 колонки): слот превью — сюда позже придёт анимация (data-preview)
+const EQ_IC = { bb: "🏋️", db: "💪", bw: "🤸", band: "➰", mc: "⚙️", bar: "🧗", bench: "🪑", pbars: "🤸", run: "🏃", stairs: "🪜" };
+const setsBadge = s => { const m = String(s).match(/^\s*[\d–-]+\s*×\s*[\d–-]+/); return (m ? m[0] : String(s)).replace(/\s*×\s*/, "×"); };
+function exTile(e) {
+  return `<button class="ext ${curEx === e.id ? "on" : ""}" data-tile="${e.id}">
+    <div class="ext-prev" data-preview="${e.id}"><span class="ext-ic">${EQ_IC[e.eq] || "🏋️"}</span></div>
+    <div class="ext-n">${esc(tc(`ex.${e.id}.name`, e.name))}</div>
+    <span class="ext-b">${esc(setsBadge(tc(`ex.${e.id}.sets`, e.sets)))}</span><span class="ext-l l${e.lvl}"></span>
+  </button>`;
+}
+function renderExDetail(e) {
+  const body = $("#sheetBody"), m = focus && BY_ID[focus];
+  body.innerHTML = `<button class="crumb btn exback">‹ ${esc(m ? MN(m) : t("tr.zone"))}</button>
+    <div class="m-zone">${esc(t("tr.zone"))} · ${esc(t("loc." + loc))}</div>
+    <div class="m-name" id="muscleTitle">${esc(tc(`ex.${e.id}.name`, e.name))}</div>
+    ${exCard(e).replace('class="ex"', 'class="ex open detail"')}${DISCLAIMER()}`;
+  body.querySelector(".exback").onclick = () => { sfx("off", 0.5); curEx = null; renderTrainSheet(); showFocus(false); };
+  body.querySelector(".ex-h").onclick = null; body.scrollTop = 0;
+  highlightExercise(e); playExerciseDemo(e.id);
+}
+function renderTrainSheet() {
+  sheetKind = "train"; const m = focus && BY_ID[focus], body = $("#sheetBody");
+  if (m && curEx && EX_BY_ID[curEx] && EX_BY_ID[curEx].loc.includes(loc)) { renderExDetail(EX_BY_ID[curEx]); return; }
+  if (!m) {
+    body.innerHTML = `<div class="m-zone">${esc(t("tr.zone"))}</div><div class="m-name" id="muscleTitle">${esc(t("tr.pick"))}</div>
+      <div class="m-func">${esc(t("tr.pickLead"))}</div>${locChips()}${groupChips()}${DISCLAIMER()}`;
+  } else {
+    const list = m.ex.filter(e => e.loc.includes(loc));
+    body.innerHTML = `<div class="m-zone">${esc(t("tr.zone"))} · ${esc(nm("zone", m.zone))}</div>
+      <div class="m-name" id="muscleTitle">${esc(MN(m))}</div><div class="m-lat">${esc(m.latin)}</div>
+      ${locChips()}
+      <div class="lcard-h"><div class="lcard-t">${esc(t("tr.for", { x: MN(m) }))}</div></div>
+      ${list.length ? `<div class="exgrid">${list.map(exTile).join("")}</div>` : `<div class="note">${esc(t("tr.none"))}</div>`}
+      <div class="note">${esc(t("ex.note." + loc))}</div>
+      ${sec(t("tr.change"), groupChips())}${DISCLAIMER()}`;
+  }
+  body.querySelectorAll(".locseg .chip").forEach(b => b.onclick = () => { sfx("tab", 0.5); setLoc(b.dataset.f); renderTrainSheet(); showFocus(false); });
+  bindPick(body);
+  body.querySelectorAll("[data-tile]").forEach(b => b.onclick = () => { sfx("card", 0.6); curEx = b.dataset.tile; renderExDetail(EX_BY_ID[curEx]); });
+}
+function renderFoodSheet() {
+  sheetKind = "food"; const m = focus && BY_ID[focus], w = SPECS[sex].weight, body = $("#sheetBody");
+  const card = (ic, h, txt) => `<div class="food-c"><div class="food-ic">${ic}</div><div><b>${esc(h)}</b><p>${esc(txt)}</p></div></div>`;
+  body.innerHTML = `<div class="m-zone">${esc(t("food.zone"))}${m ? " · " + esc(nm("zone", m.zone)) : ""}</div>
+    <div class="m-name" id="muscleTitle">${esc(m ? t("food.for", { x: MN(m) }) : t("food.forAll"))}</div>
+    ${m ? "" : `<div class="m-func">${esc(t("food.pickLead"))}</div>`}
+    ${card("🥩", t("food.prot"), t("food.protT", { w, a: Math.round(1.6 * w), b: Math.round(2.2 * w) }))}
+    ${card("🔥", t("food.kcal"), t("food.kcalT"))}
+    ${card("💧", t("food.water"), t("food.waterT", { l: (0.033 * w).toFixed(1).replace(".", lang === "en" ? "." : ",") }))}
+    <div class="food-slot" data-food-muscle="${m ? m.id : ""}"><div class="note">${esc(t("food.more"))}</div></div>
+    ${sec(t("tr.change"), groupChips(), !m)}${DISCLAIMER()}`;
+  bindPick(body);
+}
 function setTab(k) { document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === k)); }
 
 function renderMuscle(m, part) {
@@ -442,7 +633,8 @@ function renderStructure(layer, p) {
   $("#sheetBody").querySelectorAll(".crumb[data-layer]").forEach(b => b.onclick = () => openLayerSheet(b.dataset.layer));
 }
 function srcList(arr) {
-  return `<ul class="srcs">${arr.map(x => `<li><a href="${x.url}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.license ? ` — ${esc(t("info.license"))}: ${x.licenseUrl ? `<a href="${x.licenseUrl}" target="_blank" rel="noopener">${esc(x.license)}</a>` : esc(x.license)}` : ""}<br><small>${esc(t("info.used"))}: ${esc(x.used[lang] || x.used.ru)}</small></li>`).join("")}</ul>`;
+  const L = v => v && typeof v === "object" ? (v[lang] || v.ru) : v;
+  return `<ul class="srcs">${arr.map(x => `<li><a href="${x.url}" target="_blank" rel="noopener">${esc(L(x.title))}</a>${x.license ? ` — ${esc(t("info.license"))}: ${x.licenseUrl ? `<a href="${x.licenseUrl}" target="_blank" rel="noopener">${esc(L(x.license))}</a>` : esc(L(x.license))}` : ""}<br><small>${esc(t("info.used"))}: ${esc(x.used[lang] || x.used.ru)}</small></li>`).join("")}</ul>`;
 }
 function openInfoSheet() {
   sel = null; applyHighlight(); sheetKind = "info";
@@ -474,22 +666,11 @@ $("#layersBtn").onclick = () => openLayerSheet(null);
 $("#infoBtn").onclick = () => openInfoSheet();
 
 // табы: Атлас · Тренировки · Питание
-document.querySelectorAll(".tab").forEach(tb => tb.onclick = () => {
-  const k = tb.dataset.tab;
-  if (k === "train") { openTrain(); return; }
-  if ($("#train").classList.contains("open")) closeTrain();
-  setTab(k);
-  if (k === "food") {
-    sel = null; applyHighlight(); sheetKind = "food";
-    $("#sheetBody").innerHTML = `<div class="m-zone">${esc(t("food.zone"))}</div><div class="m-name" id="muscleTitle">${esc(t("food.t"))}</div>
-      <div class="m-func">${esc(t("food.lead"))}</div>${DISCLAIMER()}`;
-    openSheet(); setTab("food");
-  } else closeSheet();
-});
+document.querySelectorAll(".tab").forEach(tb => tb.onclick = () => { const k = tb.dataset.tab; if (k !== mode) sfx("tab", 0.7); setMode(k); });
 $("#trainClose").onclick = closeTrain;
 
 // слои
-$("#layers").innerHTML = LAYER_ORDER.map(k => `<button class="lchip" data-l="${k}" style="--c:${LAYER_INFO[k].color}"><span class="ic">${LAYER_INFO[k].icon}</span><span class="lt">${esc(LN(k))}</span></button>`).join("");
+$("#layers").innerHTML = LAYER_ORDER.map(k => `<button class="lchip" data-l="${k}" title="${esc(LN(k))}" aria-label="${esc(LN(k))}" style="--c:${LAYER_INFO[k].color}"><span class="ic">${LAYER_INFO[k].icon}</span><span class="lt">${esc(LN(k))}</span></button>`).join("");
 document.querySelectorAll(".lchip").forEach(c => c.onclick = () => setLayer(c.dataset.l, !layerOn[c.dataset.l]));
 
 // пол
@@ -501,6 +682,7 @@ function setSex(s) {
   roots[s].userData.pop = performance.now();
   $("#spec").textContent = t("spec", { h: SPECS[s].height, w: SPECS[s].weight });
   applyLayers(); applyHighlight();
+  if (mode !== "atlas") loadLayer(s, "muscles").then(() => { if (curEx) highlightExercise(EX_BY_ID[curEx]); else showFocus(false); if (sheetKind === "food") renderFoodSheet(); });
 }
 
 // поиск
@@ -511,9 +693,9 @@ function renderList(q = "") {
   let html = "";
   const ms = MUSCLES.filter(m => match(m.name + " " + MN(m) + " " + m.latin + " " + (m.aliases || "")));
   if (ms.length) html += `<div class="grp">${esc(t("l.muscles"))}</div>` + ms.map(m => `<button class="li" data-m="${m.id}"><span>${esc(MN(m))}<small>${esc(m.latin)}</small></span><span class="cnt">${esc(t("l.ex", { n: m.ex.length }))} ›</span></button>`).join("");
-  const gs = STATIC_GROUPS.filter(g => match(GROUP_NAMES[g] + " " + GN(g) + " " + (GROUP_CARDS[g]?.l || "")));
+  const gs = mode !== "atlas" ? [] : STATIC_GROUPS.filter(g => match(GROUP_NAMES[g] + " " + GN(g) + " " + (GROUP_CARDS[g]?.l || "")));
   if (gs.length) html += `<div class="grp">${esc(t("l.groups"))}</div>` + gs.map(g => `<button class="li" data-g="${g}"><span>${esc(GN(g))}<small>${esc(LNF(LAYER_OF_GROUP(g)))} · ${esc(GROUP_CARDS[g]?.l || "")}</small></span><span class="cnt">›</span></button>`).join("");
-  if (q.length >= 3) {
+  if (q.length >= 3 && mode === "atlas") {
     const found = [];
     for (const l of LAYER_ORDER) { const st = L[sex][l]; if (!st) continue; const seen = new Set();
       st.parts.forEach((p, i) => { const ru = (lang === "en" ? "" : ruName(p.n, "")) || ""; if (!seen.has(p.n) && (ru.toLowerCase().includes(q) || p.n.toLowerCase().includes(q))) { seen.add(p.n); found.push({ l, i, p, ru }); } }); }
@@ -524,8 +706,8 @@ function renderList(q = "") {
   $("#listBody").querySelectorAll(".li[data-g]").forEach(b => b.onclick = () => { closeList(); selectGroup(b.dataset.g); });
   $("#listBody").querySelectorAll(".li[data-i]").forEach(b => b.onclick = () => { closeList(); selectPart(L[sex][b.dataset.l], +b.dataset.i); });
 }
-function openList() { renderList($("#search").value); $("#list").classList.add("open"); $("#list").setAttribute("aria-hidden", "false"); }
-function closeList() { $("#list").classList.remove("open"); $("#list").setAttribute("aria-hidden", "true"); $("#search").blur(); }
+function openList() { sfx("search"); renderList($("#search").value); $("#list").classList.add("open"); $("#list").setAttribute("aria-hidden", "false"); }
+function closeList() { if ($("#list").classList.contains("open")) sfx("close", 0.6); $("#list").classList.remove("open"); $("#list").setAttribute("aria-hidden", "true"); $("#search").blur(); }
 $("#listBtn").onclick = openList; $("#listClose").onclick = closeList;
 $("#search").oninput = e => renderList(e.target.value);
 
@@ -533,13 +715,13 @@ $("#search").oninput = e => renderList(e.target.value);
 function renderLangPop() {
   $("#langCode").textContent = LANGS.find(x => x[0] === lang)[2];
   $("#langPop").innerHTML = LANGS.map(([k, name]) => `<button data-lang="${k}" class="${k === lang ? "on" : ""}">${name}</button>`).join("");
-  $("#langPop").querySelectorAll("button").forEach(b => b.onclick = () => { $("#langPop").hidden = true; setLang(b.dataset.lang); });
+  $("#langPop").querySelectorAll("button").forEach(b => b.onclick = () => { $("#langPop").hidden = true; sfx("tab", 0.7); setLang(b.dataset.lang); });
 }
-$("#langBtn").onclick = e => { e.stopPropagation(); $("#langPop").hidden = !$("#langPop").hidden; };
-document.addEventListener("pointerdown", e => { if (!$("#langPop").hidden && !e.target.closest("#rail")) $("#langPop").hidden = true; });
+$("#langBtn").onclick = e => { e.stopPropagation(); sfx($("#langPop").hidden ? "open" : "close", 0.6); $("#langPop").style.top = Math.round($("#langBtn").getBoundingClientRect().top) + "px"; $("#langPop").hidden = !$("#langPop").hidden; };
+document.addEventListener("pointerdown", e => { if (!$("#langPop").hidden && !e.target.closest("#rail") && !e.target.closest("#langPop")) $("#langPop").hidden = true; });
 onLang(() => {
-  renderLangPop();
-  document.querySelectorAll(".lchip .lt").forEach(el => { el.textContent = LN(el.parentElement.dataset.l); });
+  renderLangPop(); renderMute();
+  document.querySelectorAll(".lchip .lt").forEach(el => { const n = LN(el.parentElement.dataset.l); el.textContent = n; el.parentElement.title = n; el.parentElement.setAttribute("aria-label", n); });
   $("#spec").textContent = t("spec", { h: SPECS[sex].height, w: SPECS[sex].weight });
   if ($("#list").classList.contains("open")) renderList($("#search").value);
   if ($("#train").classList.contains("open")) renderTrain();
@@ -549,14 +731,15 @@ onLang(() => {
     else if (sheetKind === "struct" && curStruct) renderStructure(...curStruct);
     else if (sheetKind === "info") openInfoSheet();
     else if (sheetKind && sheetKind.startsWith("layers:")) openLayerSheet(sheetKind.slice(7) || null);
-    else if (sheetKind === "food") document.querySelector('.tab[data-tab="food"]').click();
+    else if (sheetKind === "train" || sheetKind === "food") renderModeSheet();
     if (keep && (sheetKind === "muscle" || sheetKind === "struct")) { sel = keep; applyHighlight(); }
   }
 });
-applyStatic(); renderLangPop();
+applyStatic(); renderLangPop(); renderMute();
 
 // ---------- полноэкранный режим ----------
 function setZen(on) {
+  sfx(on ? "zen" : "card", 0.7);
   document.body.classList.toggle("zen", on);
   if (on) { closeSheet(); closeList(); if ($("#train").classList.contains("open")) closeTrain(); $("#langPop").hidden = true; hideHint(); }
   $("#zenBtn").setAttribute("aria-label", t(on ? "btn.unzen" : "btn.zen")); $("#zenBtn").title = t(on ? "btn.unzen" : "btn.zen");
@@ -586,6 +769,20 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 setSex("male");
+// ---------- окружение (зал): лениво, после первой модели ----------
+let envGroup = null, envKind = null;
+async function setEnv(kind = "gym") {
+  if (envKind === kind) return; envKind = kind;
+  const { makeEnv, contactShadow } = await import("./env.js");
+  if (envGroup) { scene.remove(envGroup); envGroup.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); }
+  envGroup = makeEnv(kind); envGroup.add(contactShadow(1.5)); scene.add(envGroup);
+  scene.fog = envGroup.userData.fog || null;
+  scene.userData.disc.visible = false; scene.userData.ring.material.opacity = 0.18;
+  controls.maxDistance = 4.2; controls.maxPolarAngle = 1.68;
+  document.body.classList.add("has-env");
+}
+const envStart = () => (window.requestIdleCallback || (f => setTimeout(f, 300)))(() => setEnv("gym"));
+loadLayer("male", "muscles").then(envStart, envStart);
 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
@@ -594,6 +791,14 @@ window.__trener = {
   setSex, setLayer, selectGroup, selectMuscleGroup, closeSheet, loadLayer, rotateTo, openLayerSheet,
   state: () => ({ sex, sel, layers: { ...layerOn }, loaded: Object.fromEntries(Object.entries(L).map(([s, o]) => [s, Object.keys(o)])), title: document.querySelector("#muscleTitle")?.textContent, azimuth: azimuth(), sizes: SIZES }),
   // экранные координаты видимой части группы (для тестов тапа)
+  debugBody(layer, re) {
+    const st = L[sex][layer], g = st.mesh.geometry, pos = g.getAttribute("position"), pid = g.getAttribute("partId"), r = new RegExp(re), out = {}, v = new THREE.Vector3();
+    st.mesh.updateMatrix();
+    for (let i = 0; i < pos.count; i++) { const p = st.parts[Math.round(pid.getX(i))]; if (!r.test(p.n)) continue; const k = p.n + "|" + p.s; const o = out[k] ||= { min: [9, 9, 9], max: [-9, -9, -9], c: [0, 0, 0], n: 0 };
+      v.fromBufferAttribute(pos, i).applyMatrix4(st.mesh.matrix); [v.x, v.y, v.z].forEach((x, j) => { o.min[j] = +Math.min(o.min[j], x).toFixed(3); o.max[j] = +Math.max(o.max[j], x).toFixed(3); o.c[j] += x; }); o.n++; }
+    for (const k in out) out[k].c = out[k].c.map(x => +(x / out[k].n).toFixed(3));
+    return out;
+  },
   debugPart(layer, re) {
     const st = L[sex][layer], g = st.mesh.geometry, pos = g.getAttribute("position"), pid = g.getAttribute("partId"), r = new RegExp(re), out = {};
     for (let i = 0; i < pos.count; i++) { const p = st.parts[Math.round(pid.getX(i))]; if (!r.test(p.n)) continue; const o = out[p.n] ||= { min: [9, 9, 9], max: [-9, -9, -9], n: 0 };
@@ -601,6 +806,8 @@ window.__trener = {
     return out;
   },
   setLang, setZen, openInfoSheet, openTrain, closeTrain, setLoc, exercises: () => MUSCLES.flatMap(m => m.ex.map(e => ({ g: m.id, id: e.id, loc: e.loc, pm: e.pm, sm: e.sm }))), lang: () => lang,
+  lookAt(tx, ty, tz, px, py, pz) { camAnim = null; controls.target.set(tx, ty, tz); camera.position.set(px, py, pz); controls.update(); },
+  setEnv, setMode, mode: () => mode, focus: () => focus, playExerciseDemo,
   resetView() { camAnim = null; viewOffset = viewOffsetTarget; resize(); controls.target.set(0, 0.95, 0); camera.position.set(0, 1.0, 3.7); controls.update(); },
   screenOfGroup(layer, g) {
     const st = L[sex][layer]; if (!st) return [];
