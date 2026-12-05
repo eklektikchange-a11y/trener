@@ -2,7 +2,7 @@ All files in assets/env/ are derived from Poly Haven assets (https://polyhaven.c
 Panoramas (tone-mapped to 4096x2048 WebP + 512x256 copy for lighting):
   gym-pano.webp / gym-env.webp    <- HDRI "Gym 01"                 https://polyhaven.com/a/gym_01
   out-pano.webp / out-env.webp    <- HDRI "Urban Courtyard 02"     https://polyhaven.com/a/urban_courtyard_02
-  home-pano.webp / home-env.webp  <- HDRI "Photo Studio Loft Hall" https://polyhaven.com/a/photo_studio_loft_hall
+  home-pano.webp / home-env.webp  <- HDRI "Lebombo"                 https://polyhaven.com/a/lebombo
 PBR textures (1k colour + normal(GL), 512 ARM):
   gym-floor-*    <- "Rubber Tiles"      https://polyhaven.com/a/rubber_tiles
   out-pad-*      <- "Rubberized Track"  https://polyhaven.com/a/rubberized_track

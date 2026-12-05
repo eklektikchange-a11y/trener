@@ -1,4 +1,4 @@
-const CACHE = "eklektik-body-v10";
+const CACHE = "eklektik-body-v11";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "data1.js", "data2.js", "data3.js", "info.js", "cards.js", "names_ru.js", "sources.js", "persona.js", "organs.js", "lungs-state.js", "muscles-realism.js", "env-realism.js", "assets/muscles/muscle-detail.webp", "sfx.js", "env.js", "sfx/visit.mp3", "sfx/visit_off.mp3", "sfx/satpwr.mp3", "sfx/satpwr_off.mp3", "sfx/search.mp3", "sfx/home.mp3", "i18n/i18n.js", "i18n/ui.js", "i18n/names.js", "i18n/content-uk.js", "i18n/content-en.js", "manifest.webmanifest",
   "splash/splash.js", "splash/fruits.js", "splash/splash.css", "splash/poster.jpg", "splash/font/josefin-sans.woff", "splash/sfx/taps.m4a", "splash/sfx/taps.mp3", "splash/sfx/water.m4a", "splash/sfx/water.mp3", "splash/sfx/start.m4a", "splash/sfx/start.mp3",
   "vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/OrbitControls.js", "vendor/three/addons/RoomEnvironment.js",

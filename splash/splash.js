@@ -228,7 +228,7 @@ export function mountSplash(opts = {}) {
   const body = new THREE.Group(); scene.add(body);
   const U = { uTime: { value: 0 }, uScale: { value: 1 }, uIdle: { value: reduce ? 0 : 1 }, uRim: { value: 0.55 }, uTaps: { value: Array.from({ length: NT }, () => new THREE.Vector4(0, 0, 0, -99)) } };
   let tapI = 0, glass = null, glassMat = null, fruits = null, bub = null, bg = null, raf = 0, ready3d = false, appReady = false, leaving = false, dragging = null;
-  let yaw = 0, yawV = 0, userYaw = 0, dpr = 1, camDist = 4.4, camTarget = new THREE.Vector3(0, 0.9, 0);
+  let yaw = 0, yawV = 0, userYaw = 0, dpr = 1, camDist = 4.4, camLookY = 0.7, camTarget = new THREE.Vector3(0, 0.9, 0);
   const manual = /[?&]manual/.test(location.search), still = /[?&]still/.test(location.search); let fakeNow = 0;
   const clock = () => manual ? fakeNow : performance.now();
   const t0 = clock(); let leaveT = 0;
@@ -247,9 +247,13 @@ export function mountSplash(opts = {}) {
   function resize() {
     if (!renderer) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h;
-    // вписываем фигуру (1.75 м) между заголовком и кнопкой
-    const visH = 1.82 / 0.70, visW = 0.95; const fv = THREE.MathUtils.degToRad(camera.fov);
+    // фигура целиком над нижним блоком (подсказка + заголовок + «продолжить»), голова с запасом сверху
+    if (!root._safeB) { const z = document.createElement("div"); z.style.cssText = "position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px);pointer-events:none"; document.body.appendChild(z); root._safeB = z.getBoundingClientRect().height; z.remove(); }
+    const bottomUi = 248 + (root._safeB || 0), topPad = 36, usable = Math.max(220, h - bottomUi - topPad), figH = 1.80;
+    const visH = figH * h / usable, visW = 0.95, fv = THREE.MathUtils.degToRad(camera.fov);
     camDist = Math.max(visH / 2 / Math.tan(fv / 2), visW / 2 / (Math.tan(fv / 2) * camera.aspect));
+    const ndcFeet = 1 - 2 * (h - bottomUi) / h;
+    camLookY = -ndcFeet * (visH / 2);
     camera.updateProjectionMatrix(); if (bub) bub.material.uniforms.uPx.value = h * dpr / 844 * 1.2;
   }
   if (renderer) {
@@ -382,8 +386,8 @@ export function mountSplash(opts = {}) {
       if (f.glowSprite) f.glowSprite.material.opacity = reduce ? 0.65 : 0.55 + 0.25 * Math.sin(t * 2.2) + Math.max(0, f.x) * 0.8;
     }
     // камера; при уходе — «ныряем» в грудь
-    let d = camDist, ty = 0.77;
-    if (leaving) { const k = ease(Math.min(1, (now - leaveT) / 1150)); d = camDist * (1 - 0.78 * k); ty = 0.77 + 0.5 * k; }
+    let d = camDist, ty = camLookY;
+    if (leaving) { const k = ease(Math.min(1, (now - leaveT) / 1150)); d = camDist * (1 - 0.78 * k); ty = camLookY + 0.5 * k; }
     camTarget.set(0, ty, 0); camera.position.set(0, ty + 0.06, d); camera.lookAt(camTarget);
     // подпись следует за фруктом
     if (!label.hidden && label._f) {

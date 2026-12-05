@@ -197,8 +197,10 @@ const ROOMS = {
          shadowArea: [9, 9, 0, -1.5], bounds: { r: 4.6, yMin: 0.15, yMax: 2.8, maxDist: 5.4 } },
   outdoor: { pano: "out-pano.webp", h: 1.75, r: 30, rotY: 1.38, floor: { tex: "out-pad", kind: "pad", w: 6.4, d: 5.2, top: 0.02, tile: 1.6, tint: 0xa0a0a0, z: -1.2, curb: true },
          patch: { tex: "out-asphalt", r: 7, fade: 4.5, tile: 2.2, tint: 0x8a8a8a }, props: outProps, shadowArea: [9, 9, 0, -1.5], bounds: { r: 4.8, yMin: 0.15, yMax: 3.2, maxDist: 5.6 } },
-  home: { pano: "home-pano.webp", h: 1.55, r: 9, rotY: 1.57, patch: { tex: "home-floor", r: 3.6, fade: 2.0, tile: 1.6, tint: 0x9c8070 }, props: homeProps,
-         shadowArea: [5, 5, 0, -0.8], bounds: { r: 3.8, yMin: 0.15, yMax: 2.5, maxDist: 4.6 } },
+  // Lebombo (CC0, polyhaven.com/a/lebombo): светлая пустая комната, без мебели у камеры.
+  // rotY 3.46 — солнечная стена за моделью, окно сбоку (u_behind = 0.25 + rotY/2π ≈ 0.80).
+  home: { pano: "home-pano.webp", h: 1.55, r: 8, rotY: 3.46, patch: { tex: "home-floor", r: 3.6, fade: 2.0, tile: 1.8, tint: 0xe8d4b0, bright: 1.2 }, props: homeProps,
+         shadowArea: [5, 5, 0, -0.8], bounds: { r: 3.6, yMin: 0.15, yMax: 2.5, maxDist: 4.4 } },
 };
 export const ENV_KINDS = Object.keys(ROOMS);
 
