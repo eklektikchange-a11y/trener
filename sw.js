@@ -1,5 +1,5 @@
-const CACHE = "trener-v1";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "body.js", "data1.js", "data2.js", "manifest.webmanifest",
+const CACHE = "trener-v2";
+const ASSETS = ["./", "index.html", "style.css", "app.js", "body.js", "layers.js", "data1.js", "data2.js", "manifest.webmanifest",
   "vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/OrbitControls.js",
   "vendor/three/addons/RoomEnvironment.js", "vendor/three/addons/RoundedBoxGeometry.js", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });

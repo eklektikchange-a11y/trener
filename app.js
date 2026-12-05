@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/addons/OrbitControls.js";
 import { RoomEnvironment } from "./vendor/three/addons/RoomEnvironment.js";
-import { buildBody, makeMaterials } from "./body.js";
+import { buildBody, makeMaterials, SPECS } from "./body.js";
+import { buildLayers, makeLayerMaterials, LAYER_INFO, LAYER_ORDER } from "./layers.js";
 import { UPPER } from "./data1.js";
 import { LOWER } from "./data2.js";
 
@@ -54,7 +55,18 @@ const rim2 = new THREE.DirectionalLight(0xffb070, 0.9); rim2.position.set(2.5, 1
 
 const MAT = makeMaterials();
 const bodies = { male: buildBody("male", MAT), female: buildBody("female", MAT) };
-for (const b of Object.values(bodies)) scene.add(b.root);
+const LMAT = makeLayerMaterials();
+for (const [k, b] of Object.entries(bodies)) { b.layers = buildLayers(b, k, LMAT); b.layers.muscles = b.muscles; scene.add(b.root); }
+const layerOn = { skin: false, muscles: true, vessels: false, organs: false, skeleton: false };
+function applyLayers() {
+  for (const b of Object.values(bodies)) for (const k of LAYER_ORDER) b.layers[k].visible = layerOn[k];
+  document.querySelectorAll(".lchip[data-l]").forEach(c => c.classList.toggle("on", layerOn[c.dataset.l]));
+  if (document.querySelector(".lcard")) document.querySelectorAll(".lcard .sw").forEach(s => s.classList.toggle("on", layerOn[s.dataset.l]));
+}
+const SHORT = { skin: "Ткани", muscles: "Мышцы", vessels: "Сосуды", organs: "Органы", skeleton: "Скелет" };
+$("#layers").innerHTML = LAYER_ORDER.map(k => `<button class="lchip" data-l="${k}" style="--c:${LAYER_INFO[k].color}"><span class="dot"></span>${SHORT[k]}</button>`).join("") + `<button class="lchip info" id="layersInfo">ⓘ Слои</button>`;
+document.querySelectorAll(".lchip[data-l]").forEach(c => c.onclick = () => { layerOn[c.dataset.l] = !layerOn[c.dataset.l]; applyLayers(); hideHint(); });
+$("#layersInfo").onclick = () => openLayerSheet(null);
 let sex = "male";
 bodies.female.root.visible = false;
 
@@ -80,9 +92,14 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pickAt(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(bodies[sex].pick, false)[0];
+  const b = bodies[sex], targets = [];
+  if (layerOn.muscles) targets.push(...b.pick);
+  for (const k of ["skeleton", "organs", "vessels"]) if (layerOn[k]) b.layers[k].traverse(o => o.isMesh && targets.push(o));
+  if (layerOn.skin && !layerOn.muscles && !layerOn.skeleton && !layerOn.organs && !layerOn.vessels) b.layers.skin.traverse(o => o.isMesh && targets.push(o));
+  const hit = ray.intersectObjects(targets, false)[0];
   if (!hit) return null;
-  return hit.object.userData.muscle || hit.object.userData.proxy;
+  const u = hit.object.userData;
+  return u.muscle || u.proxy || (u.layer ? "layer:" + u.layer : null);
 }
 let down = null;
 canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; hideHint(); });
@@ -115,17 +132,33 @@ function hideHint() { $("#hint").classList.add("off"); }
 setTimeout(hideHint, 6000);
 
 let filter = "all";
+function openSheet() {
+  $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false");
+  document.body.classList.add("sheet-open"); $("#sheetBody").scrollTop = 0;
+}
+function openLayerSheet(focus) {
+  selected = null; highlight(null);
+  const order = focus ? [focus, ...LAYER_ORDER.filter(k => k !== focus)] : LAYER_ORDER;
+  $("#sheetBody").innerHTML = `<div class="m-zone">Анатомический атлас</div><div class="m-name" id="muscleTitle">${focus ? esc(LAYER_INFO[focus].name) : "Слои тела"}</div>
+    <div class="m-func">Включайте и выключайте слои, чтобы заглянуть внутрь тела.</div>` +
+    order.map(k => { const L = LAYER_INFO[k]; return `<div class="lcard ${k === focus ? "focus" : ""}">
+      <div class="lcard-h"><div class="lcard-t">${L.icon} ${esc(L.name)}</div><button class="sw ${layerOn[k] ? "on" : ""}" data-l="${k}" aria-label="Показать слой"></button></div>
+      <div class="lcard-c">${esc(L.count)}</div><p>${esc(L.lead)}</p>
+      <h4>Что делает</h4><ul>${L.does.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h4>Интересные факты</h4><ul>${L.facts.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`; }).join("");
+  $("#sheetBody").querySelectorAll(".sw").forEach(s => s.onclick = () => { layerOn[s.dataset.l] = !layerOn[s.dataset.l]; applyLayers(); });
+  openSheet();
+}
 function select(id, fromList = false) {
+  if (id.startsWith("layer:")) return openLayerSheet(id.slice(6));
   const m = BY_ID[id]; if (!m) return;
+  if (!layerOn.muscles) { layerOn.muscles = true; applyLayers(); }
   selected = id; highlight(id);
   if (fromList) {
     const wantBack = m.side === "back";
     if (wantBack !== facingBack()) rotateTo(wantBack ? Math.PI : 0);
   }
-  renderSheet();
-  $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false");
-  document.body.classList.add("sheet-open");
-  $("#sheetBody").scrollTop = 0;
+  renderSheet(); openSheet();
 }
 function closeSheet() {
   selected = null; highlight(null);
@@ -169,7 +202,9 @@ function setSex(s) {
   $("#sexSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.sex === s));
   bodies.male.root.visible = s === "male"; bodies.female.root.visible = s === "female";
   bodies[s].root.userData.pop = performance.now();
+  $("#spec").textContent = `${SPECS[s].height} см · ${SPECS[s].weight} кг`;
 }
+setSex("male"); applyLayers();
 
 // список
 function renderList(q = "") {
@@ -210,8 +245,8 @@ if ("serviceWorker" in navigator && location.protocol === "https:") navigator.se
 
 // хук для автотестов
 window.__trener = {
-  setSex, select, rotateTo, closeSheet,
-  state: () => ({ sex, selected, azimuth: azimuth(), meshes: bodies[sex].pick.length }),
+  setSex, select, rotateTo, closeSheet, layerOn, applyLayers, openLayerSheet,
+  state: () => ({ sex, selected, layers: { ...layerOn }, title: document.querySelector('#muscleTitle')?.textContent, azimuth: azimuth(), meshes: bodies[sex].pick.length }),
   screenOf(id) {
     const v = new THREE.Vector3(), pts = [];
     for (const m of bodies[sex].pick) if (m.userData.muscle === id) {

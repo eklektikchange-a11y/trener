@@ -27,7 +27,7 @@ export function makeMaterials() {
 }
 
 // веретено (брюшко мышцы) между точками a и b; normal — направление «наружу» для сплющивания
-function spindleGeo(a, b, r, { flat = 0.75, peak = 0.5, normal = V(0, 0, 1), w = 1 } = {}) {
+export function spindleGeo(a, b, r, { flat = 0.75, peak = 0.5, normal = V(0, 0, 1), w = 1 } = {}) {
   const k = Math.log(0.5) / Math.log(peak);
   const pts = [];
   const N = 22;
@@ -45,14 +45,14 @@ function spindleGeo(a, b, r, { flat = 0.75, peak = 0.5, normal = V(0, 0, 1), w =
   g.applyMatrix4(m);
   return g;
 }
-function ellGeo(c, s, rot = [0, 0, 0]) {
+export function ellGeo(c, s, rot = [0, 0, 0]) {
   const g = new THREE.SphereGeometry(1, 36, 24);
   g.scale(s[0], s[1], s[2]);
   g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)));
   g.translate(c.x, c.y, c.z);
   return g;
 }
-function capsuleGeo(a, b, r) {
+export function capsuleGeo(a, b, r) {
   const len = a.distanceTo(b);
   const g = new THREE.CapsuleGeometry(r, len, 8, 20);
   const dir = b.clone().sub(a).normalize();
@@ -61,14 +61,19 @@ function capsuleGeo(a, b, r) {
   return g;
 }
 
+// Рост/вес моделей — легко поменять здесь. Базовая модель построена под 180 см.
+export const SPECS = {
+  male:   { height: 180, weight: 85 },
+  female: { height: 168, weight: 60 },
+};
 export const PARAMS = {
-  male:   { sh: 0.205, hipX: 0.092, bulk: 1.0, waist: 0.135, chestR: 0.185, hipR: 0.165, depth: 0.64, thigh: 0.055, scale: 1.0 },
-  female: { sh: 0.178, hipX: 0.1, bulk: 0.8, waist: 0.112, chestR: 0.158, hipR: 0.188, depth: 0.66, thigh: 0.062, scale: 0.94 },
+  male:   { sh: 0.205, hipX: 0.092, bulk: 1.0, waist: 0.135, chestR: 0.185, hipR: 0.165, depth: 0.64, thigh: 0.055 },
+  female: { sh: 0.178, hipX: 0.1, bulk: 0.8, waist: 0.112, chestR: 0.158, hipR: 0.188, depth: 0.66, thigh: 0.062 },
 };
 
 export function buildBody(sex, M) {
   const P = PARAMS[sex];
-  const root = new THREE.Group(); root.name = sex;
+  const root = new THREE.Group(); root.name = "muscles";
   const pick = [];
   const add = (geo, muscle, mat) => {
     const mesh = new THREE.Mesh(geo, mat || (muscle ? M.muscle : M.base));
@@ -118,7 +123,7 @@ export function buildBody(sex, M) {
     add(spindleGeo(surf(0.06, 1.25, s), surf(1.0, 1.39, s, 0.01), 0.062 * B + 0.01, { normal: nrm(0.4, s), flat: 0.42, peak: 0.42, w: 1.0 }), "chest");
     if (sex === "female") {
       const c = surf(0.48, 1.285, s, 0.03);
-      const br = add(ellGeo(c, [0.058, 0.055, 0.05], [0, s * 0.35, 0]), null, M.base);
+      const br = add(ellGeo(c, [0.056, 0.052, 0.046], [0, s * 0.35, 0]), null, M.tendon);
       br.userData.proxy = "chest"; pick.push(br);
     }
 
@@ -209,6 +214,7 @@ export function buildBody(sex, M) {
   // нижняя/средняя трапеция (ромб по позвоночнику)
   add(spindleGeo(surf(Math.PI, 1.12, 1, 0.006), surf(Math.PI, 1.52, 1, 0.006), 0.05 * B + 0.01, { normal: V(0, 0, -1), flat: 0.22, peak: 0.62, w: 1.15 }), "traps");
 
-  root.scale.setScalar(P.scale);
-  return { root, pick };
+  const wrap = new THREE.Group(); wrap.name = sex; wrap.add(root);
+  wrap.scale.setScalar(SPECS[sex].height / 180);
+  return { root: wrap, muscles: root, pick, P, R, surf };
 }
