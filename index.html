@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Тренажер</title>
+<title>Тренажер — 3D-атлас тела</title>
 <meta name="theme-color" content="#030712">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Тренажер">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=4">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
@@ -20,34 +22,52 @@
 <canvas id="scene"></canvas>
 
 <header class="top">
-  <div class="brand"><span class="logo">◉</span> Тренажер</div>
+  <div class="brand"><span class="logo">◉</span> <span data-i18n="brand">Тренажер</span></div>
   <div class="sexbox">
-    <div class="seg" id="sexSeg" role="tablist">
-      <button data-sex="male" class="on">Мужчина</button>
-      <button data-sex="female">Женщина</button>
+    <div class="seg" id="sexSeg">
+      <button data-sex="male" class="on" data-i18n="sex.male">Мужчина</button>
+      <button data-sex="female" data-i18n="sex.female">Женщина</button>
     </div>
     <div class="spec" id="spec"></div>
   </div>
 </header>
-
 <nav class="layers" id="layers"></nav>
-<div class="hint" id="hint">Крутите модель пальцем · коснитесь мышцы</div>
+<div class="rail" id="rail">
+  <button class="rbtn" id="infoBtn" data-i18n-attr="aria-label:btn.info;title:btn.info">ⓘ</button>
+  <button class="rbtn lang" id="langBtn" data-i18n-attr="aria-label:btn.lang;title:btn.lang"><span id="langCode">RU</span></button>
+  <div class="langpop" id="langPop" hidden></div>
+</div>
+<button class="rbtn zen" id="zenBtn" data-i18n-attr="aria-label:btn.zen;title:btn.zen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="ex"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g><g class="co"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g></svg></button>
+<div class="hint" id="hint" data-i18n="hint">Крутите модель пальцем · коснитесь любой структуры</div>
+<div class="loader" id="loader" hidden><span class="spin"></span><span id="loaderText" data-i18n="loading.short">Загрузка…</span></div>
+<div class="flowcap" id="flowcap" hidden data-i18n-html="flow"></div>
 
 <div class="fabs">
-  <button class="fab" id="flipBtn" aria-label="Повернуть">⟲ <span id="flipLbl">Сзади</span></button>
-  <button class="fab" id="listBtn" aria-label="Список мышц">☰ Мышцы</button>
+  <button class="fab" id="listBtn" data-i18n="search.btn">☰ Поиск</button>
+  <button class="fab" id="layersBtn">◧ <span data-i18n="layers.btn">Слои</span></button>
 </div>
+<nav class="tabs">
+  <button class="tab on" data-tab="atlas" data-i18n="tab.atlas">🧍 Атлас</button>
+  <button class="tab" data-tab="train" data-i18n="tab.train">🏋️ Тренировки</button>
+  <button class="tab" data-tab="food" data-i18n="tab.food">🥗 Питание</button>
+</nav>
 
 <section class="sheet" id="sheet" aria-hidden="true">
   <div class="grab"></div>
-  <button class="close" id="sheetClose" aria-label="Закрыть">✕</button>
+  <button class="close" id="sheetClose" data-i18n-attr="aria-label:close">✕</button>
   <div class="sheet-body" id="sheetBody"></div>
+</section>
+
+<section class="list train" id="train" aria-hidden="true">
+  <div class="list-head"><div class="train-t" data-i18n="train.t">Тренировки</div>
+    <button class="close static" id="trainClose" data-i18n-attr="aria-label:close">✕</button></div>
+  <div class="list-body" id="trainBody"></div>
 </section>
 
 <section class="list" id="list" aria-hidden="true">
   <div class="list-head">
-    <input id="search" type="search" placeholder="Поиск мышцы…" autocomplete="off">
-    <button class="close static" id="listClose" aria-label="Закрыть">✕</button>
+    <input id="search" type="search" data-i18n-attr="placeholder:search.ph" placeholder="Мышца, кость, орган…" autocomplete="off">
+    <button class="close static" id="listClose" data-i18n-attr="aria-label:close">✕</button>
   </div>
   <div class="list-body" id="listBody"></div>
 </section>

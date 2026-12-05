@@ -1,0 +1,47 @@
+// Источники приложения. Чтобы добавить источник, допишите объект в нужный массив.
+// used — где используется (ru/uk/en).
+const U = (ru, uk, en) => ({ ru, uk, en });
+export const SOURCES = {
+  models: [
+    { title: "Z-Anatomy — The open source atlas of anatomy", url: "https://www.z-anatomy.com", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+      used: U("Мышцы, скелет, органы, сосуды, кожа, волосы и ногти", "М'язи, скелет, органи, судини, шкіра, волосся й нігті", "Muscles, skeleton, organs, vessels, skin, hair and nails") },
+    { title: "BodyParts3D — The Database Center for Life Science (DBCLS)", url: "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+      used: U("Головной мозг, сердце, почки, глаза (модели Z-Anatomy также основаны на BodyParts3D)", "Головний мозок, серце, нирки, очі (моделі Z-Anatomy також базуються на BodyParts3D)", "Brain, heart, kidneys, eyes (Z-Anatomy models are also based on BodyParts3D)") },
+  ],
+  software: [
+    { title: "three.js", url: "https://threejs.org", license: "MIT", used: U("3D-движок в браузере", "3D-рушій у браузері", "In-browser 3D engine") },
+    { title: "meshoptimizer (decoder)", url: "https://github.com/zeux/meshoptimizer", license: "MIT", used: U("Распаковка сжатых моделей", "Розпакування стиснених моделей", "Decompressing the models") },
+    { title: "glTF Transform", url: "https://gltf-transform.dev", license: "MIT", used: U("Сжатие моделей (при сборке)", "Стиснення моделей (під час збирання)", "Model compression (build step)") },
+    { title: "Blender", url: "https://www.blender.org", license: "GPL", used: U("Конвертация и упрощение моделей (при сборке)", "Конвертація та спрощення моделей (під час збирання)", "Converting and simplifying the models (build step)") },
+  ],
+  facts: [
+    { title: "Gray's Anatomy: The Anatomical Basis of Clinical Practice, 42nd ed. (Elsevier, 2020)", url: "https://www.elsevier.com/books/grays-anatomy/standring/978-0-7020-7705-0",
+      used: U("Число и отделы костей, строение мышц и органов", "Кількість і відділи кісток, будова м'язів і органів", "Bone counts and regions, muscle and organ anatomy") },
+    { title: "Terminologia Anatomica (FIPAT)", url: "https://fipat.library.dal.ca/ta2/", used: U("Латинские и международные названия структур", "Латинські та міжнародні назви структур", "Latin and international structure names") },
+    { title: "2024 ESC Guidelines for the management of elevated blood pressure and hypertension", url: "https://www.escardio.org/Guidelines/Clinical-Practice-Guidelines/Elevated-Blood-Pressure-and-Hypertension",
+      used: U("Категории артериального давления (Европа)", "Категорії артеріального тиску (Європа)", "Blood pressure categories (Europe)") },
+    { title: "2017 ACC/AHA Guideline for High Blood Pressure in Adults", url: "https://www.ahajournals.org/doi/10.1161/HYP.0000000000000065",
+      used: U("Порог гипертензии 130/80 (США)", "Поріг гіпертензії 130/80 (США)", "Hypertension threshold 130/80 (USA)") },
+    { title: "American Heart Association — All About Heart Rate (Pulse)", url: "https://www.heart.org/en/health-topics/high-blood-pressure/the-facts-about-high-blood-pressure/all-about-heart-rate-pulse",
+      used: U("Норма пульса в покое 60–100", "Норма пульсу в спокої 60–100", "Resting heart rate 60–100") },
+    { title: "WHO guidelines on physical activity and sedentary behaviour (2020)", url: "https://www.who.int/publications/i/item/9789240015128",
+      used: U("150 минут аэробной активности в неделю", "150 хвилин аеробної активності на тиждень", "150 minutes of aerobic activity per week") },
+    { title: "WHO — Salt reduction fact sheet", url: "https://www.who.int/news-room/fact-sheets/detail/salt-reduction", used: U("Соль — не более 5 г в сутки", "Сіль — не більше 5 г на добу", "Salt — under 5 g per day") },
+    { title: "NIH Office of Dietary Supplements — Calcium; Vitamin D", url: "https://ods.od.nih.gov/factsheets/Calcium-HealthProfessional/",
+      used: U("Нормы кальция 1000/1200 мг, витамин D", "Норми кальцію 1000/1200 мг, вітамін D", "Calcium 1000/1200 mg, vitamin D") },
+    { title: "ACSM Position Stand: Progression Models in Resistance Training for Healthy Adults (2009)", url: "https://pubmed.ncbi.nlm.nih.gov/19204579/",
+      used: U("Прогрессия нагрузки, отдых между тренировками", "Прогресія навантаження, відпочинок між тренуваннями", "Load progression, rest between sessions") },
+    { title: "Schoenfeld B. et al. Dose-response relationship between weekly resistance training volume and muscle mass (J Sports Sci, 2017)", url: "https://pubmed.ncbi.nlm.nih.gov/27433992/",
+      used: U("10+ рабочих подходов на мышцу в неделю", "10+ робочих підходів на м'яз на тиждень", "10+ hard sets per muscle per week") },
+    { title: "Morton R. et al. Protein supplementation and resistance training (Br J Sports Med, 2018)", url: "https://pubmed.ncbi.nlm.nih.gov/28698222/",
+      used: U("Белок 1,6–2,2 г/кг в сутки", "Білок 1,6–2,2 г/кг на добу", "Protein 1.6–2.2 g/kg per day") },
+    { title: "Hirshkowitz M. et al. National Sleep Foundation's sleep time duration recommendations (Sleep Health, 2015)", url: "https://pubmed.ncbi.nlm.nih.gov/29073412/",
+      used: U("Сон 7–9 часов", "Сон 7–9 годин", "Sleep 7–9 hours") },
+    { title: "Azevedo F. et al. Equal numbers of neuronal and nonneuronal cells make the human brain (J Comp Neurol, 2009)", url: "https://pubmed.ncbi.nlm.nih.gov/19226510/",
+      used: U("86 млрд нейронов", "86 млрд нейронів", "86 billion neurons") },
+    { title: "Mosteller R. D. Simplified calculation of body-surface area (N Engl J Med, 1987)", url: "https://pubmed.ncbi.nlm.nih.gov/3657876/",
+      used: U("Площадь кожи моделей", "Площа шкіри моделей", "Skin area of the models") },
+    { title: "Guyton and Hall Textbook of Medical Physiology, 14th ed. (Elsevier, 2020)", url: "https://www.elsevier.com/books/guyton-and-hall-textbook-of-medical-physiology/hall/978-0-323-59712-8",
+      used: U("Объём крови (70/65 мл/кг), сердечный выброс, почечная фильтрация, круги кровообращения", "Об'єм крові (70/65 мл/кг), серцевий викид, ниркова фільтрація, кола кровообігу", "Blood volume (70/65 ml/kg), cardiac output, kidney filtration, circulation loops") },
+  ],
+};

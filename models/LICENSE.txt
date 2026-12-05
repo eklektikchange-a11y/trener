@@ -1,0 +1,4 @@
+3D models in this folder are derivative works (decimated, compressed, merged per layer, female version morphed) of:
+- Z-Anatomy — The open source atlas of anatomy — CC-BY-SA 4.0 — https://www.z-anatomy.com
+- BodyParts3D, (c) The Database Center for Life Science, licensed under CC Attribution 4.0 International — https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
+These derivative files are distributed under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
