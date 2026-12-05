@@ -253,17 +253,45 @@ export function mountSplash(opts = {}) {
     lite = l; if (!glass) return; const old = glassMat; glassMat = makeGlass(l); glass.material = glassMat; if (head) head.material = glassMat; old && old.dispose();
     U.uRim.value = l ? 0.9 : 0.55; S.perf.mode = l ? "lite" : "transmission";
   }
+  function viewportPx() {
+    const vv = window.visualViewport;
+    const w = Math.round(Math.max(innerWidth || 0, vv ? vv.width : 0, document.documentElement.clientWidth || 0));
+    // покрываем весь layout viewport, включая полосу home-indicator (innerHeight / 100dvh), а не только visualViewport
+    const h = Math.round(Math.max(innerHeight || 0, document.documentElement.clientHeight || 0, vv ? vv.height + (vv.offsetTop || 0) : 0));
+    return { w: Math.max(1, w), h: Math.max(1, h) };
+  }
+  function readSafe() {
+    const cs = getComputedStyle(document.documentElement);
+    const px = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+    return { t: px(cs.getPropertyValue("--st")), b: px(cs.getPropertyValue("--sb")) };
+  }
   function resize() {
-    if (!renderer) return; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
+    if (!renderer) return;
+    const { w, h } = viewportPx(), safe = readSafe();
+    root.style.top = "0px"; root.style.left = "0px"; root.style.width = w + "px"; root.style.height = h + "px";
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h;
-    // фигура целиком над нижним блоком (подсказка + заголовок + «продолжить»), голова с запасом сверху
-    if (!root._safeB) { const z = document.createElement("div"); z.style.cssText = "position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px);pointer-events:none"; document.body.appendChild(z); root._safeB = z.getBoundingClientRect().height; z.remove(); }
-    const bottomUi = 248 + (root._safeB || 0), topPad = 36, usable = Math.max(220, h - bottomUi - topPad), figH = 1.80;
-    const visH = figH * h / usable, visW = 0.95, fv = THREE.MathUtils.degToRad(camera.fov);
-    camDist = Math.max(visH / 2 / Math.tan(fv / 2), visW / 2 / (Math.tan(fv / 2) * camera.aspect));
-    const ndcFeet = 1 - 2 * (h - bottomUi) / h;
-    camLookY = -ndcFeet * (visH / 2);
-    camera.updateProjectionMatrix(); if (bub) bub.material.uniforms.uPx.value = h * dpr / 844 * 1.2;
+    // голова сразу под статус-баром (~6–7 %), стопы и свечение пола — чуть выше подсказки (~76–78 %, подсказка ≈80 %)
+    const headPx = Math.max(safe.t + 8, Math.round(h * 0.065));
+    const hintTop = h - (104 + safe.b);
+    const feetPx = Math.min(Math.round(h * 0.77), hintTop - 16);
+    const span = Math.max(220, feetPx - headPx);
+    const figH = 1.74, figW = 0.95; // высота модели ≈ 1.705 м + небольшой запас над макушкой
+    const fv = THREE.MathUtils.degToRad(camera.fov), tan = Math.tan(fv / 2);
+    const distH = (figH * h / span) / 2 / tan, distW = (figW / 2) / (tan * camera.aspect);
+    camDist = Math.max(distH, distW);
+    const visH = 2 * camDist * tan;
+    let feetAt = feetPx;
+    if (camDist > distH + 1e-6) { // узкий экран: вписываем по ширине, центрируем в зоне голова–стопы
+      const used = figH / visH * h, mid = (headPx + feetPx) / 2;
+      feetAt = mid + used / 2;
+    }
+    const ndcFeet = 1 - 2 * feetAt / h;
+    camLookY = -ndcFeet * visH / 2;
+    camera.updateProjectionMatrix();
+    // заголовок — на середине бёдер (мир y ≈ 0.66)
+    const ndcThigh = (0.66 - camLookY) / (camDist * tan);
+    root.style.setProperty("--bs-thigh", ((1 - ndcThigh) / 2 * 100).toFixed(2) + "%");
+    if (bub) bub.material.uniforms.uPx.value = h * dpr / 844 * 1.2;
   }
   if (renderer) {
     dpr = Math.min(window.devicePixelRatio || 1, lite ? 1 : 1.75);
@@ -276,6 +304,7 @@ export function mountSplash(opts = {}) {
     bg = backdrop(); scene.add(bg); scene.add(floorGlow());
     fruits = buildFruits(); body.add(fruits.group);
     resize(); addEventListener("resize", resize);
+    if (window.visualViewport) { visualViewport.addEventListener("resize", resize); visualViewport.addEventListener("scroll", resize); }
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
     // GLB качаем один раз и отдаём приложению тот же буфер (window.__bodySplash.model) — без второй загрузки 1.45 МБ
     S.model = { url: o.model, buf: fetch(o.model).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); }) };
@@ -412,7 +441,7 @@ export function mountSplash(opts = {}) {
     // камера; при уходе — «ныряем» в грудь
     let d = camDist, ty = camLookY;
     if (leaving) { const k = ease(Math.min(1, (now - leaveT) / 1150)); d = camDist * (1 - 0.78 * k); ty = camLookY + 0.5 * k; }
-    if (!camLock) { camTarget.set(0, ty, 0); camera.position.set(0, ty + 0.06, d); camera.lookAt(camTarget); }
+    if (!camLock) { camTarget.set(0, ty, 0); camera.position.set(0, ty, d); camera.lookAt(camTarget); }
     // подпись следует за фруктом
     if (!label.hidden && label._f) {
       label._f.mesh.getWorldPosition(pos).project(camera); const r = root.getBoundingClientRect();
@@ -430,6 +459,7 @@ export function mountSplash(opts = {}) {
     S.perf.calls = renderer.info.render.calls; S.perf.renderTris = renderer.info.render.triangles; S.perf.dpr = dpr;
   }
   S.look = (px, py, pz, tx = 0, ty = 1.62, tz = 0) => { camLock = true; camera.position.set(px, py, pz); camTarget.set(tx, ty, tz); camera.lookAt(camTarget); };
+  S.screenY = wy => { const v = new THREE.Vector3(0, wy, 0).project(camera); const r = root.getBoundingClientRect(); return (-v.y * 0.5 + 0.5) * r.height; };
   S.U = U; S.fruitTris = () => fruits ? Object.fromEntries(fruits.items.map(f => [f.id, (f.mesh.geometry.index ? f.mesh.geometry.index.count : f.mesh.geometry.attributes.position.count) / 3])) : null; S.screenOf = id => { const f = fruits && fruits.items.find(x => x.id === id); if (!f) return null; f.mesh.getWorldPosition(pos).project(camera); const r = root.getBoundingClientRect(); return [(pos.x * 0.5 + 0.5) * r.width, (-pos.y * 0.5 + 0.5) * r.height]; };
   S.step = (ms = 33, n = 1) => { const a = performance.now(); for (let i = 0; i < n; i++) { fakeNow += ms; frame(fakeNow, i < n - 1); } return performance.now() - a; };
   if (!manual) raf = requestAnimationFrame(frame);
