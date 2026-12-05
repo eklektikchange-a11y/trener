@@ -49,19 +49,25 @@ function walnut() { // мозг: две половинки ядра грецко
   }
   return { geo: mergeGeometries(parts), mat: { roughness: 0.62, clearcoat: 0.15, sheen: 0.5, sheenColor: 0xffe2b0 } };
 }
-let carrotTex = null;
-function carrotSlice() { // глаз: кружок моркови (рисунок как радужка)
-  if (!carrotTex) {
-    const cv = document.createElement("canvas"); cv.width = cv.height = 128; const x = cv.getContext("2d");
-    const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
-    g.addColorStop(0, "#ffb24a"); g.addColorStop(0.42, "#ffa13a"); g.addColorStop(0.5, "#ffd08a"); g.addColorStop(0.56, "#f57a14"); g.addColorStop(0.95, "#e8650c"); g.addColorStop(1, "#c2500a");
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    x.strokeStyle = "rgba(255,230,170,.35)"; x.lineWidth = 1.2;
-    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; x.beginPath(); x.moveTo(64 + Math.cos(a) * 8, 64 + Math.sin(a) * 8); x.lineTo(64 + Math.cos(a) * 30, 64 + Math.sin(a) * 30); x.stroke(); }
-    carrotTex = new THREE.CanvasTexture(cv); carrotTex.colorSpace = THREE.SRGBColorSpace;
-  }
-  const g = new THREE.CylinderGeometry(1, 1, 0.3, 40); g.rotateX(Math.PI / 2); g.scale(0.017, 0.017, 0.017);
-  return { geo: g, multi: [{ color: 0xe8650c, roughness: 0.45 }, { map: carrotTex, roughness: 0.35, clearcoat: 0.6, emissive: 0xff8a2a, emissiveMap: carrotTex, emissiveIntensity: 0.55 }, { map: carrotTex, roughness: 0.35 }] };
+function blueberry() { // глаз: ягода черники в глазнице, матовый «налёт» и маленький блик — без свечения
+  const A = C(0x0a1018), B = C(0x1a2740), K = C(0x3a4a68);
+  let g = new THREE.SphereGeometry(1, 48, 36);
+  g = shape(g, {
+    disp: (p) => {
+      const n = 0.035 * (vnoise(p.x * 3.4, p.y * 3.4, p.z * 3.4) - 0.5);
+      const crown = THREE.MathUtils.smoothstep(p.y, 0.55, 1.0);
+      return n - 0.10 * crown * crown;
+    },
+    color: (p) => {
+      const q = vnoise(p.x * 5.2, p.y * 5.2, p.z * 5.2);
+      const dusty = THREE.MathUtils.smoothstep(0.1, 0.75, 1 - Math.abs(p.y));
+      const hi = THREE.MathUtils.smoothstep(0.55, 0.95, p.z) * THREE.MathUtils.smoothstep(0.35, 0.75, p.x * 0.4 + 0.55);
+      let c = mix(A, mix(B, K, dusty * 0.7), 0.3 + 0.45 * q);
+      return mix(c, C(0xc8d4e8), hi * 0.18);
+    },
+    scale: [0.0105, 0.0098, 0.0105],  // size 0.021, как якорь манекена
+  });
+  return { geo: g, mat: { roughness: 0.78, sheen: 0.6, sheenColor: 0x6a7a98, sheenRoughness: 0.72, clearcoat: 0.16, clearcoatRoughness: 0.5, envMapIntensity: 0.65, specularIntensity: 0.3 } };
 }
 function broccoli(s) { // лёгкое: соцветие брокколи «вверх ногами», стебель — бронх
   const R = rng(s > 0 ? 11 : 23), parts = [], G1 = C(0x123d17), G2 = C(0x3f7a2c), ST = C(0xb5d38a);
@@ -168,9 +174,9 @@ function lemon() { // мочевой пузырь: лимон
 
 // id, построитель, позиция, поворот (x,y,z), масштаб, цвет точки в подписи
 export const FRUITS = [
-  { id: "walnut", organ: "brain", make: walnut, pos: [0, 1.632, -0.016], rot: [0, 0, 0], scale: 1.22, color: "#c99d62" },
-  { id: "carrotL", organ: "eyes", make: carrotSlice, pos: [0.033, 1.584, 0.074], rot: [0, 0.12, 0], scale: 1.45, glow: true, color: "#f57a14" },
-  { id: "carrotR", organ: "eyes", make: carrotSlice, pos: [-0.033, 1.584, 0.074], rot: [0, -0.12, 0], scale: 1.45, glow: true, color: "#f57a14" },
+  { id: "walnut", organ: "brain", make: walnut, pos: [-0.001, 1.598, -0.002], rot: [0, 0, 0], scale: 0.9, color: "#c99d62" },
+  { id: "berryL", organ: "eyes", make: blueberry, pos: [0.031, 1.581, 0.083], rot: [0, 0, 0], color: "#1a2740" },
+  { id: "berryR", organ: "eyes", make: blueberry, pos: [-0.031, 1.581, 0.083], rot: [0, 0, 0], color: "#1a2740" },
   { id: "broccoliL", organ: "lungs", make: () => broccoli(1), pos: [0.07, 1.305, -0.004], rot: [0, 0, 0], color: "#3f7d2e" },
   { id: "broccoliR", organ: "lungs", make: () => broccoli(-1), pos: [-0.07, 1.305, -0.004], rot: [0, 0, 0], color: "#3f7d2e" },
   { id: "pomegranate", organ: "heart", make: pomegranate, pos: [0.02, 1.28, 0.068], rot: [0.15, 0, 0.38], color: "#b0202f" },
@@ -183,15 +189,6 @@ export const FRUITS = [
   { id: "lemon", organ: "bladder", make: lemon, pos: [0, 0.862, 0.035], rot: [0, 0, Math.PI / 2], color: "#f1cc25" },
 ];
 
-let _glowTex = null;
-function glowTex() {
-  if (_glowTex) return _glowTex;
-  const cv = document.createElement("canvas"); cv.width = cv.height = 64; const x = cv.getContext("2d");
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, "rgba(255,220,150,1)"); g.addColorStop(0.25, "rgba(255,160,60,.55)"); g.addColorStop(0.6, "rgba(255,120,30,.15)"); g.addColorStop(1, "rgba(255,100,20,0)");
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  _glowTex = new THREE.CanvasTexture(cv); _glowTex.colorSpace = THREE.SRGBColorSpace; return _glowTex;
-}
 export function buildFruits() {
   const group = new THREE.Group(); group.name = "fruits";
   const items = [];
@@ -202,14 +199,9 @@ export function buildFruits() {
     const m = new THREE.Mesh(b.geo, mat);
     m.position.fromArray(f.pos); m.rotation.set(...f.rot); const sc = f.scale || 1; m.scale.setScalar(sc);
     m.name = f.id; group.add(m);
-    let glow = null;
-    if (f.glow) { // свечение глаз: мягкий аддитивный ореол перед «радужкой», пульсирует в кадре
-      glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffa040, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.7 }));
-      glow.scale.setScalar(0.062); glow.position.z = 0.006; glow.renderOrder = 5; m.add(glow);
-    }
     b.geo.computeBoundingSphere();
     items.push({ ...f, mesh: m, base: sc, gr: b.geo.boundingSphere.radius, gc: b.geo.boundingSphere.center.clone(),
-      x: 0, v: 0, spin: 0, spinV: 0, kicks: [], glowSprite: glow });
+      x: 0, v: 0, spin: 0, spinV: 0, kicks: [] });
   }
   return { group, items };
 }

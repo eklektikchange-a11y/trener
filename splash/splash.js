@@ -15,7 +15,7 @@ const BASE = new URL("./", import.meta.url).href;
 const STR = {
   ru: { go: "Нажмите здесь, чтобы продолжить", hint: "Коснись фрукта внутри", F: {
     brain: ["Грецкий орех", "мозг", "омега-3 (АЛК), полифенолы и витамин E — память и концентрация"],
-    eyes: ["Морковь", "глаза", "бета-каротин → витамин A для зрения в сумерках"],
+    eyes: ["Черника", "глаза", "антоцианы и лютеин — поддержка зрения, в том числе в сумерках"],
     lungs: ["Брокколи", "лёгкие", "сульфорафан и витамин C защищают дыхательные пути"],
     heart: ["Гранат", "сердце", "полифенолы и калий — эластичные сосуды и давление"],
     liver: ["Свёкла", "печень", "бетаин помогает печени, нитраты — выносливости"],
@@ -26,7 +26,7 @@ const STR = {
     bladder: ["Лимон", "мочевой пузырь", "вода с лимоном: цитрат мешает образованию камней"] } },
   uk: { go: "Натисніть тут, щоб продовжити", hint: "Торкнись фрукта всередині", F: {
     brain: ["Волоський горіх", "мозок", "омега-3 (АЛК), поліфеноли й вітамін E — пам'ять і концентрація"],
-    eyes: ["Морква", "очі", "бета-каротин → вітамін A для зору в сутінках"],
+    eyes: ["Чорниця", "очі", "антоціани й лютеїн — підтримка зору, зокрема в сутінках"],
     lungs: ["Броколі", "легені", "сульфорафан і вітамін C захищають дихальні шляхи"],
     heart: ["Гранат", "серце", "поліфеноли й калій — еластичні судини й тиск"],
     liver: ["Буряк", "печінка", "бетаїн допомагає печінці, нітрати — витривалості"],
@@ -37,7 +37,7 @@ const STR = {
     bladder: ["Лимон", "сечовий міхур", "вода з лимоном: цитрат заважає утворенню каменів"] } },
   en: { go: "Tap here to continue", hint: "Tap a fruit inside", F: {
     brain: ["Walnut", "brain", "omega-3 (ALA), polyphenols and vitamin E — memory and focus"],
-    eyes: ["Carrot", "eyes", "beta-carotene → vitamin A for low-light vision"],
+    eyes: ["Blueberry", "eyes", "anthocyanins and lutein — support vision, including in low light"],
     lungs: ["Broccoli", "lungs", "sulforaphane and vitamin C protect the airways"],
     heart: ["Pomegranate", "heart", "polyphenols and potassium — flexible vessels, healthy pressure"],
     liver: ["Beetroot", "liver", "betaine supports the liver, nitrates boost endurance"],
@@ -228,7 +228,7 @@ export function mountSplash(opts = {}) {
   const body = new THREE.Group(); scene.add(body);
   const U = { uTime: { value: 0 }, uScale: { value: 1 }, uIdle: { value: reduce ? 0 : 1 }, uRim: { value: 0.55 }, uTaps: { value: Array.from({ length: NT }, () => new THREE.Vector4(0, 0, 0, -99)) } };
   let tapI = 0, glass = null, glassMat = null, fruits = null, bub = null, bg = null, raf = 0, ready3d = false, appReady = false, leaving = false, dragging = null;
-  let yaw = 0, yawV = 0, userYaw = 0, dpr = 1, camDist = 4.4, camLookY = 0.7, camTarget = new THREE.Vector3(0, 0.9, 0);
+  let yaw = 0, yawV = 0, userYaw = 0, dpr = 1, camDist = 4.4, camLookY = 0.7, camTarget = new THREE.Vector3(0, 0.9, 0), camLock = false;
   const manual = /[?&]manual/.test(location.search), still = /[?&]still/.test(location.search); let fakeNow = 0;
   const clock = () => manual ? fakeNow : performance.now();
   const t0 = clock(); let leaveT = 0;
@@ -383,12 +383,11 @@ export function mountSplash(opts = {}) {
       const s = f.base * (1 + f.x * 0.22); f.mesh.scale.setScalar(s);
       f.mesh.rotation.y = f.rot[1] + f.spin + Math.sin(t * 0.9 + f.pos[1] * 20) * 0.06;
       if (!reduce) f.mesh.position.y = f.pos[1] + Math.sin(t * 1.1 + f.pos[0] * 30) * 0.0015;
-      if (f.glowSprite) f.glowSprite.material.opacity = reduce ? 0.65 : 0.55 + 0.25 * Math.sin(t * 2.2) + Math.max(0, f.x) * 0.8;
     }
     // камера; при уходе — «ныряем» в грудь
     let d = camDist, ty = camLookY;
     if (leaving) { const k = ease(Math.min(1, (now - leaveT) / 1150)); d = camDist * (1 - 0.78 * k); ty = camLookY + 0.5 * k; }
-    camTarget.set(0, ty, 0); camera.position.set(0, ty + 0.06, d); camera.lookAt(camTarget);
+    if (!camLock) { camTarget.set(0, ty, 0); camera.position.set(0, ty + 0.06, d); camera.lookAt(camTarget); }
     // подпись следует за фруктом
     if (!label.hidden && label._f) {
       label._f.mesh.getWorldPosition(pos).project(camera); const r = root.getBoundingClientRect();
@@ -405,6 +404,7 @@ export function mountSplash(opts = {}) {
         frames = 0; acc = 0; } }
     S.perf.calls = renderer.info.render.calls; S.perf.renderTris = renderer.info.render.triangles; S.perf.dpr = dpr;
   }
+  S.look = (px, py, pz, tx = 0, ty = 1.62, tz = 0) => { camLock = true; camera.position.set(px, py, pz); camTarget.set(tx, ty, tz); camera.lookAt(camTarget); };
   S.U = U; S.fruitTris = () => fruits ? Object.fromEntries(fruits.items.map(f => [f.id, (f.mesh.geometry.index ? f.mesh.geometry.index.count : f.mesh.geometry.attributes.position.count) / 3])) : null; S.screenOf = id => { const f = fruits && fruits.items.find(x => x.id === id); if (!f) return null; f.mesh.getWorldPosition(pos).project(camera); const r = root.getBoundingClientRect(); return [(pos.x * 0.5 + 0.5) * r.width, (-pos.y * 0.5 + 0.5) * r.height]; };
   S.step = (ms = 33, n = 1) => { const a = performance.now(); for (let i = 0; i < n; i++) { fakeNow += ms; frame(fakeNow, i < n - 1); } return performance.now() - a; };
   if (!manual) raf = requestAnimationFrame(frame);

@@ -410,6 +410,7 @@ function closeSheet() {
   document.body.classList.remove("sheet-open"); viewOffsetTarget = 0;
   document.documentElement.style.setProperty("--sheet-h", "0px");
   if (mode === "atlas") setTab("atlas");
+  if (fbActive()) { fb.setInset(0); fb.select(null); }
 }
 $("#sheetClose").onclick = closeSheet;
 // выключатель звука (помнится)
@@ -426,7 +427,7 @@ function setSheetH(h, save) {
   h = Math.round(Math.min(sheetMax(), Math.max(sheetMin(), h)));
   $("#sheet").style.height = h + "px";
   if ($("#sheet").classList.contains("open")) document.documentElement.style.setProperty("--sheet-h", h + "px");
-  if ($("#sheet").classList.contains("open")) viewOffsetTarget = sheetShift(h);
+  if ($("#sheet").classList.contains("open")) { viewOffsetTarget = sheetShift(h); if (fbActive()) fb.setInset(h); }
   if (save) try { localStorage.setItem(SHEET_KEY, String(h)); } catch (e) {}
   return h;
 }
@@ -548,6 +549,25 @@ function renderTrain() {
 function openTrain() { quietly(() => setMode("train")); }
 function closeTrain() { setMode("atlas"); }
 
+// ---------- Питание: водяной манекен с фруктами и овощами (fruitbody/, грузится лениво) ----------
+const FB_VIEW_KEY = "trener-food-view";
+let foodView = (() => { try { return localStorage.getItem(FB_VIEW_KEY) === "muscle" ? "muscle" : "body"; } catch { return "body"; } })();
+let fb = null, fbLoading = null;
+const fbActive = () => !!(fb && fb.active);
+function fbMount() {
+  if (fb) return Promise.resolve(fb);
+  return fbLoading || (fbLoading = import("./fruitbody/fruitbody.js").then(m => {
+    fb = m.mountFruitBody({ sex: () => sex, lang: () => lang, sfx,
+      sheet: { open(html) { sheetKind = "fruit"; $("#sheetBody").innerHTML = html; openSheet(); fb.setInset($("#sheet").offsetHeight); }, body: () => $("#sheetBody"), close: closeSheet, isOpen: () => $("#sheet").classList.contains("open") },
+      goAtlas(g) { setMode("atlas"); setTimeout(() => selectGroup(g), 60); }, setView: v => setFoodView(v) });
+    return fb;
+  }).catch(e => { console.warn("fruitbody", e); fbLoading = null; }));
+}
+function setFoodView(v) {
+  foodView = v === "muscle" ? "muscle" : "body"; try { localStorage.setItem(FB_VIEW_KEY, foodView); } catch {}
+  if (mode === "food") setMode("food");
+}
+
 // ---------- режимы: Атлас · Тренировки · Питание (общий выбор мышцы) ----------
 let mode = "atlas", curEx = null, atlasLayers = null;
 const FOCUS_KEY = "trener-focus";
@@ -558,6 +578,8 @@ function setMode(k) {
   if (!["atlas", "train", "food"].includes(k)) k = "atlas";
   closeList(); $("#train").classList.remove("open"); $("#train").setAttribute("aria-hidden", "true");
   const prev = mode; mode = k; document.body.dataset.mode = k; setTab(k); curEx = null;
+  const fbOn = k === "food" && foodView === "body"; document.body.classList.toggle("fb-on", fbOn);
+  if (!fbOn && fb) fb.hide();
   if (k === "atlas") {
     if (atlasLayers) { Object.assign(layerOn, atlasLayers); atlasLayers = null; applyLayers(); }
     if (prev !== "atlas") closeSheet();
@@ -567,6 +589,7 @@ function setMode(k) {
   if (!atlasLayers) atlasLayers = { ...layerOn };
   for (const l of LAYER_ORDER) layerOn[l] = l === "muscles";
   applyLayers();
+  if (fbOn) { closeSheet(); fbMount().then(f => { if (f && mode === "food" && foodView === "body") f.show(); }); return; } // водяной манекен: без шторки, пока не нажали на продукт
   renderModeSheet(); openSheet();
   loadLayer(sex, "muscles").then(() => showFocus(prev === "atlas" || prev !== k));
 }
@@ -642,7 +665,8 @@ function renderTrainSheet() {
 function renderFoodSheet() {
   sheetKind = "food"; const m = focus && BY_ID[focus], w = SPECS[sex].weight, body = $("#sheetBody");
   const card = (ic, h, txt) => `<div class="food-c"><div class="food-ic">${ic}</div><div><b>${esc(h)}</b><p>${esc(txt)}</p></div></div>`;
-  body.innerHTML = `<div class="m-zone">${esc(t("food.zone"))}${m ? " · " + esc(nm("zone", m.zone)) : ""}</div>
+  body.innerHTML = `<div class="chips"><button class="chip" data-fbview="body">🥗 ${esc(t("food.mannequin"))}</button></div>
+    <div class="m-zone">${esc(t("food.zone"))}${m ? " · " + esc(nm("zone", m.zone)) : ""}</div>
     <div class="m-name" id="muscleTitle">${esc(m ? t("food.for", { x: MN(m) }) : t("food.forAll"))}</div>
     ${m ? "" : `<div class="m-func">${esc(t("food.pickLead"))}</div>`}
     ${card("🥩", t("food.prot"), t("food.protT", { w, a: Math.round(1.6 * w), b: Math.round(2.2 * w) }))}
@@ -651,6 +675,7 @@ function renderFoodSheet() {
     <div class="food-slot" data-food-muscle="${m ? m.id : ""}"><div class="note">${esc(t("food.more"))}</div></div>
     ${sec(t("tr.change"), groupChips(), !m)}${DISCLAIMER()}`;
   bindPick(body);
+  body.querySelectorAll("[data-fbview]").forEach(b => b.onclick = () => { sfx("tab", 0.6); setFoodView(b.dataset.fbview); });
 }
 function setTab(k) { document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === k)); }
 
@@ -754,7 +779,8 @@ function setSex(s) {
   roots[s].userData.pop = performance.now();
   $("#spec").textContent = specStr(s);
   applyLayers(); applyHighlight();
-  if (mode !== "atlas") loadLayer(s, "muscles").then(() => { if (curEx) highlightExercise(EX_BY_ID[curEx]); else showFocus(false); if (sheetKind === "food") renderFoodSheet(); });
+  fb && fb.setSex(s);
+  if (mode !== "atlas" && !fbActive()) loadLayer(s, "muscles").then(() => { if (curEx) highlightExercise(EX_BY_ID[curEx]); else showFocus(false); if (sheetKind === "food") renderFoodSheet(); });
 }
 
 // поиск
@@ -792,7 +818,7 @@ function renderLangPop() {
 $("#langBtn").onclick = e => { e.stopPropagation(); sfx($("#langPop").hidden ? "open" : "close", 0.6); $("#langPop").style.top = Math.round($("#langBtn").getBoundingClientRect().top) + "px"; $("#langPop").hidden = !$("#langPop").hidden; };
 document.addEventListener("pointerdown", e => { if (!$("#langPop").hidden && !e.target.closest("#rail") && !e.target.closest("#langPop")) $("#langPop").hidden = true; });
 onLang(() => {
-  renderLangPop(); renderMute(); renderMusic(); lungPill?.setLang(lang); lungCard?.setLang(lang);
+  renderLangPop(); renderMute(); renderMusic(); lungPill?.setLang(lang); lungCard?.setLang(lang); fb && fb.setLang(lang);
   document.querySelectorAll(".lchip .lt").forEach(el => { const n = LN(el.parentElement.dataset.l); el.textContent = n; el.parentElement.title = n; el.parentElement.setAttribute("aria-label", n); });
   $("#spec").textContent = specStr(sex);
   if ($("#list").classList.contains("open")) renderList($("#search").value);
@@ -836,7 +862,7 @@ function loop(now) {
   for (const l of ["vessels", "organs"]) { const st = L[sex][l]; if (st) st.heartW.value.copy(st.heartLocal).applyMatrix4(st.mesh.matrixWorld); }
   controls.update(); clampCamera();
   // экран «Тренировки» полностью закрывает сцену — не рисуем её (экономия батареи)
-  if (!trainEl.classList.contains("open")) { envGroup?.userData.tick?.(); renderer.render(scene, camera); }
+  if (!trainEl.classList.contains("open") && !fbActive()) { envGroup?.userData.tick?.(); renderer.render(scene, camera); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
