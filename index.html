@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Тренажер</title>
+<meta name="theme-color" content="#030712">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Тренажер">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="scene"></canvas>
+
+<header class="top">
+  <div class="brand"><span class="logo">◉</span> Тренажер</div>
+  <div class="seg" id="sexSeg" role="tablist">
+    <button data-sex="male" class="on">Мужчина</button>
+    <button data-sex="female">Женщина</button>
+  </div>
+</header>
+
+<div class="hint" id="hint">Крутите модель пальцем · коснитесь мышцы</div>
+
+<div class="fabs">
+  <button class="fab" id="flipBtn" aria-label="Повернуть">⟲ <span id="flipLbl">Сзади</span></button>
+  <button class="fab" id="listBtn" aria-label="Список мышц">☰ Мышцы</button>
+</div>
+
+<section class="sheet" id="sheet" aria-hidden="true">
+  <div class="grab"></div>
+  <button class="close" id="sheetClose" aria-label="Закрыть">✕</button>
+  <div class="sheet-body" id="sheetBody"></div>
+</section>
+
+<section class="list" id="list" aria-hidden="true">
+  <div class="list-head">
+    <input id="search" type="search" placeholder="Поиск мышцы…" autocomplete="off">
+    <button class="close static" id="listClose" aria-label="Закрыть">✕</button>
+  </div>
+  <div class="list-body" id="listBody"></div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
