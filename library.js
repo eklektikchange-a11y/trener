@@ -4,7 +4,8 @@
 // как только ролик отрендерен и выложен (index.json обновлён), он подхватывается без правки кода (SW — «сначала сеть»).
 const EQ = { barbell: "bb", dumbbell: "db", kettlebell: "db", plate: "db", bodyweight: "bw", mat: "bw", wall: "bw", towel: "bw", door: "bw", chair: "bench",
   machine: "mc", cable: "mc", fitball: "bw", "ab-wheel": "bw", "ankle-weights": "band", band: "band", bar: "bar", "low-bar": "bar", "monkey-bars": "bar", "wall-bars": "bar",
-  bench: "bench", box: "bench", "dip-bars": "pbars", stairs: "stairs" };
+  bench: "bench", box: "bench", "dip-bars": "pbars", stairs: "stairs",
+  rings: "bar", suspension: "bw", "medicine-ball": "db", "jump-rope": "bw", strongman: "mc" };
 const LVL = { beginner: 1, intermediate: 2, advanced: 3 };
 const GRIP_RU = { pron: "прямой (ладони от себя / вниз)", sup: "обратный (ладони к себе / вверх)", neutral: "нейтральный (ладони друг к другу)", hammer: "нейтральный «молот»", mixed: "разнохват (одна сверху, одна снизу)", semi: "полунейтральный" };
 const WIDTH_RU = { wide: "широкий — заметно шире плеч", close: "узкий — уже плеч", medium: "средний — чуть шире плеч" };
@@ -23,7 +24,7 @@ function toAppEx(x) {
   const steps = (x.cues?.ru || []).map(s => s.replace(/^\s*\d+[.)]\s*/, ""));
   const sets = x.category === "stretch" ? (x.dose?.hypertrophy || (x.hold ? `${x.hold.sec.join("–")} с` : "")) : (x.dose?.hypertrophy || "3 × 10–12");
   return { id: x.id, name: ru(x.name), nameEn: x.name?.en || "", eq: EQ[x.equip] || "bw", eqName: LIB.meta?.equipment?.[x.equip]?.ru || "",
-    lvl: x.level || 1, sets, steps, mistakes: x.mistakes?.ru || [], loc: x.loc || [], pm: x.pm || [x.group], sm: x.sm || [],
+    lvl: x.level || 1, sets, steps, mistakes: x.mistakes?.ru || [], loc: x.loc || [], pm: x.pm || [x.group], sm: x.sm || [], hl: x.hl || x.pm || [x.group], /* hl — что светится в демо (DEMIC: только рабочие мышцы) */
     lib: x, legacyId: x.legacyId || null };
 }
 // Подмешивает библиотеку в группы мышц приложения. Старые id (chest-4 …) остаются доступны как алиасы.

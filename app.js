@@ -620,7 +620,7 @@ const FOCUS_KEY = "trener-focus";
 let focus = (() => { try { const v = localStorage.getItem(FOCUS_KEY); return BY_ID[v] ? v : null; } catch { return null; } })();
 const EX_BY_ID = Object.fromEntries(MUSCLES.flatMap(m => m.ex.map(e => [e.id, e])));
 let curProg = null;
-// Полная библиотека (461 упражнение, 44 программы): грузится после старта, до этого — стартовый набор data1/2/3.js
+// Полная библиотека (917 упражнений, 44 программы): грузится после старта, до этого — стартовый набор data1/2/3.js
 loadLibrary().then(() => {
   mergeLibrary(MUSCLES, EX_BY_ID);
   if (mode === "train") renderTrainSheet();
