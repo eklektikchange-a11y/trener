@@ -12,7 +12,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .seg{display:flex;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:999px;padding:3px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .seg button{padding:7px 12px;border-radius:999px;font-size:13px;color:var(--mut);transition:.25s}
 .seg button.on{background:linear-gradient(135deg,#8fdcff,#5aa8ff);color:#04122a;font-weight:600}
-.hint{position:fixed;left:50%;bottom:calc(var(--sb) + 84px);transform:translateX(-50%);font-size:12.5px;color:var(--mut);background:rgba(255,255,255,.05);border:1px solid var(--line);padding:6px 12px;border-radius:999px;white-space:nowrap;transition:opacity .6s;z-index:4;pointer-events:none}
+.hint{position:fixed;left:50%;bottom:calc(var(--sb) + 22px);transform:translateX(-50%);font-size:12.5px;color:var(--mut);background:rgba(255,255,255,.05);border:1px solid var(--line);padding:6px 12px;border-radius:999px;white-space:nowrap;transition:opacity .6s;z-index:4;pointer-events:none}
 .hint.off{opacity:0}
 .fabs{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 70px);display:flex;justify-content:center;gap:10px;z-index:4;transition:transform .35s,opacity .35s}
 .fab{padding:12px 18px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:15px;font-weight:600;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
@@ -168,3 +168,39 @@ body:not([data-mode=atlas]) #layers,body:not([data-mode=atlas]) #layersBtn,body:
 .ext-l{position:absolute;right:9px;bottom:11px;width:8px;height:8px;border-radius:50%;background:#7bd88f}.ext-l.l2{background:#f2c35b}.ext-l.l3{background:#ff7a6b}
 .ex.detail .ex-h{pointer-events:none}.ex.detail .ex-h .ar{display:none}
 .exback{margin:2px 0 6px}
+
+/* мягкая виньетка поверх сцены: фон уходит в тень, модель в центре читается */
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse 70% 62% at 50% 46%,rgba(3,7,18,0) 55%,rgba(3,7,18,.55) 100%)}
+body.has-env #vignette{opacity:1}
+
+/* вкладки и музыка — в правой колонке; нижней панели больше нет */
+.rail .rbtn{width:40px;height:40px}
+.rail .lchip{width:40px;height:40px}
+.rbtn.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;max-width:none;flex:none;border-radius:50%;color:var(--mut);font-size:7px;font-weight:600;letter-spacing:-.2px;line-height:1}
+.rbtn.tab .ic{font-size:15px;line-height:1;filter:grayscale(1);opacity:.65}
+.rbtn.tab .lt{display:block;max-width:38px;overflow:hidden;text-overflow:clip;white-space:nowrap}
+.rbtn.tab.on{color:#fff;border-color:rgba(143,220,255,.7);background:color-mix(in srgb,#8fdcff 20%,rgba(10,18,38,.75))}
+.rbtn.tab.on .ic{filter:none;opacity:1}
+.rbtn.mus .x{display:none}.rbtn.mus.off{color:var(--mut)}.rbtn.mus.off .x{display:inline}
+.rbtn[hidden]{display:none}
+.rail{max-height:calc(100dvh - var(--st) - 118px - var(--sb) - 12px)}
+/* при открытой шторке в колонке остаются только поиск, меню слоёв и вкладки */
+body.sheet-open #infoBtn,body.sheet-open #langBtn,body.sheet-open #muteBtn,body.sheet-open #musicBtn,body.sheet-open #layers,body.sheet-open .rsep:not(.tabsep){display:none}
+body.sheet-open .rail{max-height:calc(100dvh - var(--st) - 118px - var(--sheet-h, 0px) - 10px)}
+.sheet{bottom:0 !important}
+.sheet-body{padding-bottom:calc(var(--sb) + 20px) !important}
+.rail .rbtn.tab{width:46px;height:40px;border-radius:14px}
+.rbtn.tab .lt{max-width:44px;font-size:7px}
+/* шторка открыта: кнопку «фокус» прячем, колонку поднимаем — вкладки остаются над шторкой */
+body.sheet-open .rbtn.zen{opacity:0;pointer-events:none}
+body.sheet-open .rail{top:calc(var(--st) + 66px);max-height:calc(100dvh - var(--st) - 66px - var(--sheet-h, 0px) - 8px)}
+/* невысокие iPhone (SE, mini): компактнее */
+@media (max-height:740px){
+  .rail{gap:4px;padding-bottom:2px}
+  .rsep{margin:1px 0}
+  .rail .rbtn,.rail .lchip{width:35px;height:35px}
+  .rail .rbtn.tab{width:44px;height:36px}
+  .rail .lchip .ic,.rbtn.tab .ic{font-size:13px}
+  .rail .rbtn svg{width:16px;height:16px}
+  .layers{gap:4px}
+}

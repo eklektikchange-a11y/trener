@@ -1,6 +1,6 @@
 {
-  "name": "Тренажер — 3D мышцы и упражнения",
-  "short_name": "Тренажер",
+  "name": "Eklektik Body — 3D-атлас тела и тренировки",
+  "short_name": "Eklektik Body",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

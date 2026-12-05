@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Тренажер — 3D-атлас тела</title>
+<title>Eklektik Body — 3D-атлас тела</title>
 <meta name="theme-color" content="#030712">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Тренажер">
+<meta name="apple-mobile-web-app-title" content="Eklektik Body">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -20,9 +20,10 @@
 <body data-mode="atlas">
 <div id="bg"></div>
 <canvas id="scene"></canvas>
+<div id="vignette"></div>
 
 <header class="top">
-  <div class="brand"><span class="logo">◉</span> <span data-i18n="brand">Тренажер</span></div>
+  <div class="brand"><span class="logo">◉</span> <span data-i18n="brand">Eklektik Body</span></div>
   <div class="sexbox">
     <div class="seg" id="sexSeg">
       <button data-sex="male" class="on" data-i18n="sex.male">Мужчина</button>
@@ -34,12 +35,17 @@
 <div class="rail" id="rail">
   <button class="rbtn" id="infoBtn" data-i18n-attr="aria-label:btn.info;title:btn.info">ⓘ</button>
   <button class="rbtn lang" id="langBtn" data-i18n-attr="aria-label:btn.lang;title:btn.lang"><span id="langCode">RU</span></button>
+  <button class="rbtn mus" id="musicBtn" hidden aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/><path class="x" d="M3 3l18 18"/></svg></button>
   <button class="rbtn snd" id="muteBtn" aria-pressed="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/><g class="w"><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.5 7a7 7 0 0 1 0 10"/></g><g class="x"><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></g></svg></button>
   <i class="rsep lay"></i>
   <nav class="layers" id="layers"></nav>
   <i class="rsep"></i>
   <button class="rbtn" id="listBtn" data-i18n-attr="aria-label:search.btn;title:search.btn"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
   <button class="rbtn" id="layersBtn" data-i18n-attr="aria-label:layers.btn;title:layers.btn"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5" opacity=".6"/></svg></button>
+  <i class="rsep tabsep"></i>
+  <button class="rbtn tab on" data-tab="atlas"><span class="ic">🧍</span><span class="lt" data-i18n="tabs.atlas">Атлас</span></button>
+  <button class="rbtn tab" data-tab="train"><span class="ic">🏋️</span><span class="lt" data-i18n="tabs.train">Тренировки</span></button>
+  <button class="rbtn tab" data-tab="food"><span class="ic">🥗</span><span class="lt" data-i18n="tabs.food">Питание</span></button>
 </div>
 <div class="langpop" id="langPop" hidden></div>
 <button class="rbtn zen" id="zenBtn" data-i18n-attr="aria-label:btn.zen;title:btn.zen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="ex"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g><g class="co"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g></svg></button>
@@ -47,11 +53,6 @@
 <div class="loader" id="loader" hidden><span class="spin"></span><span id="loaderText" data-i18n="loading.short">Загрузка…</span></div>
 <div class="flowcap" id="flowcap" hidden data-i18n-html="flow"></div>
 
-<nav class="tabs">
-  <button class="tab on" data-tab="atlas" data-i18n="tab.atlas">🧍 Атлас</button>
-  <button class="tab" data-tab="train" data-i18n="tab.train">🏋️ Тренировки</button>
-  <button class="tab" data-tab="food" data-i18n="tab.food">🥗 Питание</button>
-</nav>
 
 <section class="sheet" id="sheet" aria-hidden="true">
   <div class="grab" id="sheetGrab" role="separator" aria-orientation="horizontal" data-i18n-attr="aria-label:sheet.resize"><i></i></div>
