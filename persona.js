@@ -3,6 +3,8 @@
 // +Z вперёд, +X — анатомически левая сторона).
 import * as THREE from "three";
 
+// повязка пока выключена: посадка на голове требует доводки (садилась на лоб)
+export const SHOW_HEADBAND = false;
 export const PERSONA = {
   male: {
     skin: 0xc98c63, hair: 0xd6ba82, brows: 0x9a7650, lashes: 0x4a3a2c, stubble: [0xa77a52, 0.22], iris: 0x7598ad,
@@ -170,6 +172,6 @@ export function makeHairExtras(hairColor, bandColor) {
   tie.position.set(0, 1.618, -0.135); tie.rotation.x = 1.2; g.add(tie);
   const bm = new THREE.MeshStandardMaterial({ color: bandColor, roughness: 0.9, side: THREE.DoubleSide });
   const band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.026, 40, 1, true), bm);
-  band.scale.set(0.088, 1, 0.108); band.position.set(0, 1.652, -0.02); band.rotation.x = 0.28; g.add(band);
+  band.scale.set(0.088, 1, 0.108); band.position.set(0, 1.652, -0.02); band.rotation.x = 0.28; if (SHOW_HEADBAND) g.add(band);
   return g;
 }
