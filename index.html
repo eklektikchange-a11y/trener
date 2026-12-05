@@ -15,9 +15,12 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=4">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="splash/splash.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
 <body data-mode="atlas">
+<!-- Заставка Eklektik Body: статичный первый кадр (постер + заголовок + полоска загрузки), дальше её «оживляет» splash/splash.js -->
+<div id="pre-splash" class="bs-root"><img class="bs-poster" alt="" src="splash/poster.jpg"><div class="bs-tw"><div class="bs-title">Eklektik<br>Body</div></div><div class="bs-load"><i></i></div></div>
 <div id="bg"></div>
 <canvas id="scene"></canvas>
 <div id="vignette"></div>

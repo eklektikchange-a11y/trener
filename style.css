@@ -204,3 +204,6 @@ body.sheet-open .rail{top:calc(var(--st) + 66px);max-height:calc(100dvh - var(--
   .rail .rbtn svg{width:16px;height:16px}
   .layers{gap:4px}
 }
+/* лёгкие: «таблетка» Здоровые/Курильщик, пока включён слой «Органы» */
+#lungPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 18px);z-index:6}
+#lungPill[hidden],body.sheet-open #lungPill,body.zen #lungPill{display:none}

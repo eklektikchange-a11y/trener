@@ -231,8 +231,30 @@ export function makeHairExtras(hairColor, bandColor) {
 }
 
 // вставка ткани купальника в паху (атласная кожа там — бывшая мужская анатомия, сглаженная; закрываем швы)
-export function makeSuitGusset(color) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color, roughness: 0.55 }));
-  m.scale.set(0.042, 0.05, 0.062); m.position.set(0, 0.772, 0.006);
+export function makeSuitGusset(color, sex = "female") {
+  const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.55, sheen: 0.45, sheenRoughness: 0.5, sheenColor: 0x6a6f7a, specularIntensity: 0.3 });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat);
+  // мужчина (боксеры): мягкая «чаша» спереди, вровень с бёдрами — закрывает складку мембраны в паху
+  if (sex === "male") { m.scale.set(0.047, 0.058, 0.04); m.position.set(0, 0.797, 0.032); }
+  else { m.scale.set(0.042, 0.05, 0.062); m.position.set(0, 0.772, 0.006); }
   return m;
 }
+
+// v5: пах под купальником/боксерами — складки мембраны (и вывернутые грани) дают тёмные заломы и светлые контуры.
+// В узкой зоне по центру подменяем нормаль гладкой «аналитической» (тело ≈ мировые координаты, камера облетает модель).
+export const PERSONA_NORMAL = `
+if (uSuit.x > 0.5) {
+  float gx = abs(vB.x);
+  float gw = (1.0 - smoothstep(0.03, 0.07, gx)) * smoothstep(0.725, 0.75, vB.y) * (1.0 - smoothstep(0.84, 0.87, vB.y));
+  if (gw > 0.0) {
+    vec3 nb = normalize(vec3(vB.x * 5.0, (vB.z < 0.0 ? -0.6 : -0.15), vB.z < -0.04 ? -1.0 : 1.0));
+    vec3 nv = normalize((viewMatrix * vec4(nb, 0.0)).xyz);
+    normal = normalize(mix(normal, nv, gw * 0.85));
+  }
+  // шире и слабее: низ живота / паховые складки под поясом (спереди)
+  float gw2 = (1.0 - smoothstep(0.09, 0.13, gx)) * smoothstep(0.79, 0.82, vB.y) * (1.0 - smoothstep(uSuit.y - 0.03, uSuit.y, vB.y)) * smoothstep(0.0, 0.03, vB.z);
+  if (gw2 > 0.0) {
+    vec3 nv2 = normalize((viewMatrix * vec4(normalize(vec3(vB.x * 2.2, -0.12, 1.0)), 0.0)).xyz);
+    normal = normalize(mix(normal, nv2, gw2 * 0.6));
+  }
+}`;

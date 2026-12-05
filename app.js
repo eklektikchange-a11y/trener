@@ -11,9 +11,12 @@ import { GROUP_CARDS, GROUP_NAMES, PART_CARDS } from "./cards.js";
 import { ruName } from "./names_ru.js";
 import { t, nm, tc, lang, setLang, onLang, LANGS, applyStatic } from "./i18n/i18n.js";
 import { SOURCES } from "./sources.js";
-import { organLook, organAlpha, LUNG_LOOK, ORGAN_FRAG_DECL, ORGAN_COLOR, ORGAN_NORMAL, ORGAN_ROUGH } from "./organs.js";
+import { createLungs, setLungState, getLungState, onLungState, mountLungToggle, mountLungPill, LUNG_TEXT } from "./lungs-state.js";
+import { createOrgans } from "./organs.js";
+import { createMuscles, setMuscleHighlight } from "./muscles-realism.js";
+import { mountSplash } from "./splash/splash.js";
 import { sfx, quietly, isMuted, setMuted, probeMusic, hasMusic, isMusicOn, setMusicOn } from "./sfx.js";
-import { PERSONA, skinZone, personaColor, personaUniforms, PERSONA_VERT_DECL, PERSONA_VERT, PERSONA_FRAG_DECL, makeEyes, makeHairExtras, makeSuitGusset, SHOW_TATTOOS } from "./persona.js";
+import { PERSONA, skinZone, personaColor, personaUniforms, PERSONA_VERT_DECL, PERSONA_VERT, PERSONA_FRAG_DECL, PERSONA_NORMAL, makeEyes, makeHairExtras, makeSuitGusset, SHOW_TATTOOS } from "./persona.js";
 
 // ---------- конфиг ----------
 export const SPECS = { male: { height: 180, weight: 85, age: 34 }, female: { height: 168, weight: 60, age: 35 } }; // рост/вес/возраст моделей (для будущих расчётов: BMR/калории, пульсовые зоны)
@@ -30,7 +33,7 @@ let loc = (() => { try { const v = localStorage.getItem(LOC_KEY); return LOCS.in
 function setLoc(v) { loc = v; try { localStorage.setItem(LOC_KEY, v); } catch {} if (typeof setEnv === "function" && envReady) setEnv(ENV_OF_LOC_[v] || "gym"); }
 const ENV_OF_LOC_ = { gym: "gym", home: "home", out: "outdoor" }; let envReady = false;
 const LN = k => nm("layer", k, LAYER_INFO[k].short), LNF = k => nm("layerFull", k, LAYER_INFO[k].name);
-const GN = g => nm("group", g, GROUP_NAMES[g] || g), MN = m => nm("muscle", m.id, m.name);
+const GN = g => nm("group", g, GROUP_NAMES[g] || (g?.startsWith("m_") && BY_ID[g.slice(2)] ? MN(BY_ID[g.slice(2)]) : g)), MN = m => nm("muscle", m.id, m.name);
 // название структуры на текущем языке: en — исходное английское имя атласа, ru — словарь, uk — пока русский словарь
 const sideEn = s => s === "l" ? " (left)" : s === "r" ? " (right)" : "";
 const partName = (p, side = p.s) => lang === "en" ? p.n + sideEn(side) : ruName(p.n, side);
@@ -42,8 +45,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const GCOL = {
   m: 0xa63a43, m_other: 0x8a3d43,
   b: 0xe9dcc3, b_cartilage: 0xb9c7d6,
-  o_brain: 0xe7a3ab, o_heart: 0xa8202c, o_lungs: 0xe58a9a, o_liver: 0x7d2a24, o_stomach: 0xd9896a, o_intestines: 0xe2a688, o_pancreas: 0xe6c27a,
-  o_kidneys: 0x8f3530, o_bladder: 0xd9a070, o_eyes: 0xf2f2ee, o_glands: 0xc97a8a, o_throat: 0xd77f86,
+  o_brain: 0xc9a7a0, o_heart: 0x8a3a31, o_lungs: 0xd9a79f, o_liver: 0x7d2a24, o_stomach: 0xd9896a, o_intestines: 0xd8978a, o_pancreas: 0xe6c27a,
+  o_kidneys: 0x8f3530, o_bladder: 0xd9a070, o_eyes: 0xe4dbcf, o_glands: 0xc97a8a, o_throat: 0xd77f86,
   arteries: 0xd8262f, veins: 0x2f5fd0, heart: 0xa01c28,
   skin: 0xe9bf9f, hair: 0x2b1d14, nails: 0xf1d3c7,
 };
@@ -86,6 +89,13 @@ for (const s of ["male", "female"]) { const g = new THREE.Group(); g.scale.setSc
 
 // ---------- общие uniforms ----------
 const U = { uTime: { value: 0 }, uBeat: { value: 0 }, uFlow: { value: 0 } };
+let lungPill = null, lungCard = null;   // UI лёгких (lungs-state.js)
+
+// ---------- заставка (splash/) ----------
+// Монтируем до первой загрузки слоя: заставка сама качает models/muscles-male.glb и делится буфером (см. loadLayer).
+let splashReady = () => {};
+try { if (/[?&]nosplash/.test(location.search)) throw 0; mountSplash({ ready: new Promise(r => (splashReady = r)), lang }); }
+catch (e) { if (e) console.warn("splash", e); document.getElementById("pre-splash")?.remove(); }
 
 // ---------- загрузка слоёв ----------
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -105,11 +115,9 @@ function makeTex(n, fill) {
   const t = new THREE.DataTexture(data, n, 1, THREE.RGBAFormat); t.needsUpdate = true; t.magFilter = t.minFilter = THREE.NearestFilter; return t;
 }
 function patch(mat, st) {
-  const org = st.layer === "organs";
-  mat.customProgramCacheKey = () => (st.persona ? "trener-persona" : org ? "trener-organs" : "trener-base");
+  mat.customProgramCacheKey = () => (st.persona ? "trener-persona" : st.organs ? st.organs.cacheKey : st.muscles ? st.muscles.cacheKey : "trener-base");
   mat.onBeforeCompile = (sh) => {
     if (st.persona) Object.assign(sh.uniforms, st.persona);
-    if (org) Object.assign(sh.uniforms, LUNG_LOOK);
     Object.assign(sh.uniforms, U, { uPartColor: { value: st.colorTex }, uPartHi: { value: st.hiTex }, uN: { value: st.parts.length },
       uHeartMin: { value: st.heartMin }, uHeartMax: { value: st.heartMax }, uHeart: { value: st.heartLocal }, uHeartW: st.heartW });
     sh.vertexShader = sh.vertexShader
@@ -119,16 +127,16 @@ function patch(mat, st) {
     if (st.persona) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + PERSONA_VERT_DECL);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\n" + (st.persona ? PERSONA_FRAG_DECL : "") + "\nflat varying float vPart; varying vec3 vWPos; uniform sampler2D uPartColor, uPartHi; uniform float uN, uTime, uFlow; uniform vec3 uHeartW;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\nvec2 puv = vec2((floor(vPart + 0.5) + 0.5) / uN, 0.5); vec4 pc = texture2D(uPartColor, puv); float hi = texture2D(uPartHi, puv).r; " + (st.persona ? "pc.rgb = personaApply(pc.rgb, floor((pc.a - 0.3) * 10.0 + 0.5));" : "") + (org ? ORGAN_COLOR : "") + "diffuseColor.rgb = mix(pc.rgb, vec3(1.0, 0.78, 0.32), hi * 0.65);")
+      .replace("#include <color_fragment>", "#include <color_fragment>\nvec2 puv = vec2((floor(vPart + 0.5) + 0.5) / uN, 0.5); vec4 pc = texture2D(uPartColor, puv); float hi = texture2D(uPartHi, puv).r; " + (st.persona ? "pc.rgb = personaApply(pc.rgb, floor((pc.a - 0.3) * 10.0 + 0.5));" : "") + "diffuseColor.rgb = mix(pc.rgb, vec3(1.0, 0.78, 0.32), hi * 0.65);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         totalEmissiveRadiance += hi * vec3(1.0, 0.5, 0.08) * (0.45 + 0.2 * sin(uTime * 4.0));
         if (uFlow > 0.5) { float dir = pc.a > 0.75 ? 1.0 : (pc.a < 0.25 ? -1.0 : 0.0);
           if (dir != 0.0) { float d = distance(vWPos, uHeartW); float s = fract(d * 6.0 - dir * uTime * 0.55);
             float band = smoothstep(0.0, 0.12, s) * smoothstep(0.42, 0.12, s);
             totalEmissiveRadiance += band * (dir > 0.0 ? vec3(1.0, 0.3, 0.22) : vec3(0.35, 0.6, 1.0)) * 1.1; } }`);
-    if (org) sh.fragmentShader = sh.fragmentShader.replace("void main() {", ORGAN_FRAG_DECL + "\nvoid main() {")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + ORGAN_NORMAL)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n" + ORGAN_ROUGH);
+    if (st.persona) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + PERSONA_NORMAL);
+    if (st.organs) st.organs.extendShader(sh);   // последним: органы (+ лёгкие внутри)
+    if (st.muscles) st.muscles.extendShader(sh);   // реализм мышц (на одном материале с органами не встречается)
   };
 }
 // Апоневроз косых мышц в атласе закрывает прямую мышцу живота спереди: убираем его треугольники
@@ -220,7 +228,11 @@ function loadLayer(s, layer) {
   document.querySelector(`.lchip[data-l=${layer}]`)?.classList.add("busy");
   st.p = Promise.all([
     fetch(`models/${layer}-${s}.json`).then(r => r.json()),
-    new Promise((res, rej) => loader.load(`models/${layer}-${s}.glb`, res, (e) => { if (e.total) { st.prog = e.loaded / e.total; SIZES[k] = e.total; updLoader(); } }, rej)),
+    new Promise((res, rej) => {
+      const url = `models/${layer}-${s}.glb`, sp = window.__bodySplash && window.__bodySplash.model;
+      const net = () => loader.load(url, res, (e) => { if (e.total) { st.prog = e.loaded / e.total; SIZES[k] = e.total; updLoader(); } }, rej);
+      if (sp && sp.url === url) sp.buf.then(b => { SIZES[k] = b.byteLength; loader.parse(b.slice(0), "models/", res, rej); }, net); else net();
+    }),
   ]).then(([parts, gltf]) => {
     let mesh; gltf.scene.traverse(o => { if (o.isMesh) mesh = o; });
     const geo = mesh.geometry;
@@ -230,9 +242,8 @@ function loadLayer(s, layer) {
     if (layer === "skin") smoothSeams(geo, parts);
     const n = parts.length;
     const colorTex = makeTex(n, d => parts.forEach((p, i) => {
-      const ol = layer === "organs" ? organLook(p, colorOf(layer, p)) : null;
-      const c = new THREE.Color(layer === "skin" ? personaColor(s, p, colorOf(layer, p)) : ol ? ol.color : colorOf(layer, p)); d[i * 4] = c.r * 255; d[i * 4 + 1] = c.g * 255; d[i * 4 + 2] = c.b * 255;
-      d[i * 4 + 3] = layer === "skin" ? Math.round((0.3 + skinZone(p) * 0.1) * 255) : ol ? organAlpha(ol.kind) : p.g === "arteries" ? 255 : p.g === "veins" ? 0 : 128;
+      const c = new THREE.Color(layer === "skin" ? personaColor(s, p, colorOf(layer, p)) : colorOf(layer, p)); d[i * 4] = c.r * 255; d[i * 4 + 1] = c.g * 255; d[i * 4 + 2] = c.b * 255;
+      d[i * 4 + 3] = layer === "skin" ? Math.round((0.3 + skinZone(p) * 0.1) * 255) : p.g === "arteries" ? 255 : p.g === "veins" ? 0 : 128;
     }));
     const hiTex = makeTex(n, () => {});
     // центры частей (локальные координаты) и сердце
@@ -256,17 +267,21 @@ function loadLayer(s, layer) {
       if (P.tattoos && SHOW_TATTOOS) new THREE.TextureLoader().load(P.tattoos, tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; st2.persona.uTat.value = tx; st2.persona.uTatOn.value = 1; });
       const extras = new THREE.Group(); extras.add(makeEyes(P.iris));
       if (P.ponytail) extras.add(makeHairExtras(P.hair, P.headband));
-      // вставка-«ластовица» отключена: выглядела как шар; низ бикини закрывает область цветом ткани
+      // вставка-«ластовица» отключена: выглядела как шар; складки в паху сглаживает шейдер (PERSONA_NORMAL)
       gltf.scene.add(extras); st2.extras = [];
       extras.traverse(o => { if (o.isMesh) st2.extras.push(o.material); });
     }
+    // мышцы: волокна, сухожилия, AO, оранжевая подсветка (bake грузится параллельно, ~275 КБ gzip)
+    if (layer === "muscles") { st2.muscles = createMuscles({ timeUniform: U.uTime }); st2.muscles.attach(mesh, parts, { sex: s, hiTex, centers }); }
+    if (layer === "organs") st2.organs = createOrgans({ baseUrl: "assets/organs/", lungs: createLungs({ baseUrl: "assets/lungs/" }) }).attach(mesh, parts, { root: gltf.scene });
+    if (layer === "vessels") st2.organs = createOrgans({ baseUrl: "assets/organs/", vessels: true }).attach(mesh, parts, { root: gltf.scene });
     patch(mat, st2);
     mesh.material = mat; mesh.userData.layer = layer; mesh.frustumCulled = false;
     st2.mesh = mesh; st2.mat = mat;
     const holder = new THREE.Group(); holder.add(gltf.scene); roots[s].add(holder); st2.holder = holder;
     L[s][layer] = st2; pending.delete(k); updLoader();
     // крючок для внешних модулей (например, lungs-state.js): можно поменять LUNG_LOOK или материал лёгких
-    if (layer === "organs") window.dispatchEvent(new CustomEvent("trener:organs-loaded", { detail: { sex: s, mesh, material: mat, parts, lungLook: LUNG_LOOK } }));
+    if (layer === "organs") window.dispatchEvent(new CustomEvent("trener:organs-loaded", { detail: { sex: s, mesh, material: mat, parts, organs: st2.organs } }));
     document.querySelector(`.lchip[data-l=${layer}]`)?.classList.remove("busy");
     applyLayers(); applyHighlight();
     return st2;
@@ -281,6 +296,7 @@ function applyLayers() {
   document.querySelectorAll(".lchip[data-l]").forEach(c => c.classList.toggle("on", layerOn[c.dataset.l]));
   document.querySelectorAll(".sw[data-l]").forEach(c => c.classList.toggle("on", layerOn[c.dataset.l]));
   U.uFlow.value = layerOn.vessels ? 1 : 0;
+  lungPill?.show(layerOn.organs);
   $("#flowcap").hidden = !layerOn.vessels || flowcapClosed;
   for (const l of LAYER_ORDER) if (layerOn[l]) loadLayer(sex, l);
 }
@@ -312,7 +328,9 @@ function applyHighlight() {
   for (const s of ["male", "female"]) for (const l of LAYER_ORDER) {
     const st = L[s][l]; if (!st) continue;
     const d = st.hiTex.image.data; d.fill(0);
-    if (sel && sel.ex && l === "muscles") {
+    if (sel && sel.ex && l === "muscles" && st.muscles) {
+      setMuscleHighlight(st.muscles, { primary: sel.ex.pm, secondary: sel.ex.sm });   // pm — оранжевый, sm — светлее (янтарный)
+    } else if (sel && sel.ex && l === "muscles") {
       st.parts.forEach((p, i) => { d[i * 4] = sel.ex.pm.has(p.g) ? 255 : sel.ex.sm.has(p.g) ? 95 : 0; });
     } else if (sel && sel.layer === l) {
       st.parts.forEach((p, i) => { if (sel.muscle ? p.g === sel.group : (sel.groupAll ? p.g === sel.group : (p.n === sel.name))) d[i * 4] = 255; });
@@ -362,7 +380,7 @@ function pickAt(x, y) {
   if (!hit) return null;
   const st = L[sex][hit.object.userData.layer];
   const id = Math.round(st.mesh.geometry.getAttribute("partId").getX(hit.face.a));
-  return { st, id };
+  return { st, id, hit };
 }
 let down = null;
 canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; hideHint(); });
@@ -466,6 +484,8 @@ function selectMuscleGroup(id) {
   renderMuscle(m, null); openSheet();
 }
 function selectGroup(g) {
+  // группы мышц тренажёра (m_traps …) — это мышцы с полной карточкой и упражнениями, а не «сырой» ключ
+  if (g?.startsWith("m_") && BY_ID[g.slice(2)]) return selectMuscleGroup(g.slice(2));
   const layer = LAYER_OF_GROUP(g);
   if (!layerOn[layer]) setLayer(layer, true);
   if (layer !== "skin" && layerOn.skin) setLayer("skin", false);
@@ -673,7 +693,14 @@ function renderStructure(layer, p) {
     <span class="crumb btn" data-layer="${layer}">${esc(t("aboutLayer", { x: LNF(layer) }))}</span>${DISCLAIMER()}`;
   $("#sheetBody").querySelectorAll(".crumb[data-g]").forEach(b => b.onclick = () => selectGroup(b.dataset.g));
   $("#sheetBody").querySelectorAll(".crumb[data-layer]").forEach(b => b.onclick = () => openLayerSheet(b.dataset.layer));
+  lungCard?.destroy(); lungCard = null;
+  if (p.g === "o_lungs") {   // лёгкие: переключатель «Здоровые / Курильщик» прямо в карточке
+    lungCard = mountLungToggle($("#sheetBody"), { lang, sound: sfx });
+    const lead = $("#sheetBody").querySelector(".m-func"); if (lead) lead.after(lungCard.el);
+  }
 }
+lungPill = mountLungPill(document.body, { lang, sound: sfx });
+lungPill.el.id = "lungPill"; lungPill.show(layerOn.organs);
 function srcList(arr) {
   const L = v => v && typeof v === "object" ? (v[lang] || v.ru) : v;
   return `<ul class="srcs">${arr.map(x => `<li><a href="${x.url}" target="_blank" rel="noopener">${esc(L(x.title))}</a>${x.license ? ` — ${esc(t("info.license"))}: ${x.licenseUrl ? `<a href="${x.licenseUrl}" target="_blank" rel="noopener">${esc(L(x.license))}</a>` : esc(L(x.license))}` : ""}<br><small>${esc(t("info.used"))}: ${esc(x.used[lang] || x.used.ru)}</small></li>`).join("")}</ul>`;
@@ -686,7 +713,7 @@ function openInfoSheet() {
     ${sec(t("info.models"), srcList(SOURCES.models) + `<p class="credits">${esc(t("info.adapt"))}</p>`, true)}
     ${sec(t("info.facts"), srcList(SOURCES.facts), true)}
     ${sec(t("info.software"), srcList(SOURCES.software))}
-    ${sec(t("info.notes"), `<div class="disclaimer">${esc(t("disclaimer"))}</div>` + ul([t("ex.note.gym"), t("ex.note.home"), t("ex.note.out"), t("ex.hl"), t("xray.lead")].concat(lang !== "ru" ? [t("info.untranslated")] : [])), true)}`;
+    ${sec(t("info.notes"), `<div class="disclaimer">${esc(t("disclaimer"))}</div>` + ul([t("ex.note.gym"), t("ex.note.home"), t("ex.note.out"), t("ex.hl"), t("xray.lead"), (LUNG_TEXT[lang] || LUNG_TEXT.ru).note].concat(lang !== "ru" ? [t("info.untranslated")] : [])), true)}`;
   $("#sheetBody").querySelectorAll("[data-lang]").forEach(b => b.onclick = () => setLang(b.dataset.lang));
   openSheet();
 }
@@ -765,7 +792,7 @@ function renderLangPop() {
 $("#langBtn").onclick = e => { e.stopPropagation(); sfx($("#langPop").hidden ? "open" : "close", 0.6); $("#langPop").style.top = Math.round($("#langBtn").getBoundingClientRect().top) + "px"; $("#langPop").hidden = !$("#langPop").hidden; };
 document.addEventListener("pointerdown", e => { if (!$("#langPop").hidden && !e.target.closest("#rail") && !e.target.closest("#langPop")) $("#langPop").hidden = true; });
 onLang(() => {
-  renderLangPop(); renderMute(); renderMusic();
+  renderLangPop(); renderMute(); renderMusic(); lungPill?.setLang(lang); lungCard?.setLang(lang);
   document.querySelectorAll(".lchip .lt").forEach(el => { const n = LN(el.parentElement.dataset.l); el.textContent = n; el.parentElement.title = n; el.parentElement.setAttribute("aria-label", n); });
   $("#spec").textContent = specStr(sex);
   if ($("#list").classList.contains("open")) renderList($("#search").value);
@@ -809,7 +836,7 @@ function loop(now) {
   for (const l of ["vessels", "organs"]) { const st = L[sex][l]; if (st) st.heartW.value.copy(st.heartLocal).applyMatrix4(st.mesh.matrixWorld); }
   controls.update(); clampCamera();
   // экран «Тренировки» полностью закрывает сцену — не рисуем её (экономия батареи)
-  if (!trainEl.classList.contains("open")) renderer.render(scene, camera);
+  if (!trainEl.classList.contains("open")) { envGroup?.userData.tick?.(); renderer.render(scene, camera); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -838,11 +865,14 @@ function fadeEnv(g, from, to, ms, done) {
 }
 async function setEnv(kind = "gym") {
   if (envKind === kind) return; envKind = kind;
-  const { makeEnv, contactShadow } = await import("./env.js");
-  if (envKind !== kind) return; // успели переключить ещё раз
+  let next = null;
+  try { const { buildEnv } = await import("./env-realism.js"); if (envKind !== kind) return; next = await buildEnv(kind, { renderer, scene }); }
+  catch (e) { console.warn("env-realism failed, fallback to procedural env", e); }
+  if (envKind !== kind) { next?.userData.dispose?.(); return; } // успели переключить ещё раз
+  if (!next) { const { makeEnv, contactShadow } = await import("./env.js"); if (envKind !== kind) return; next = makeEnv(kind); next.add(contactShadow(1.5)); scene.userData.ring.visible = true; }
   const old = envGroup;
-  if (old) fadeEnv(old, 1, 0, 450, () => { scene.remove(old); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); });
-  envGroup = makeEnv(kind); envGroup.add(contactShadow(1.5)); scene.add(envGroup);
+  if (old) fadeEnv(old, 1, 0, 450, () => { scene.remove(old); old.userData.dispose?.(); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); });
+  envGroup = next; scene.add(envGroup);
   fadeEnv(envGroup, 0, 1, 550);
   scene.fog = envGroup.userData.fog || null;
   const HEMI = { gym: [0xbfdcff, 0x1a1020, 0.75], home: [0xffe6cc, 0x2a2018, 0.8], outdoor: [0xd2e8ff, 0x34432c, 0.9] }[kind] || [0xbfdcff, 0x1a1020, 0.75];
@@ -854,7 +884,7 @@ async function setEnv(kind = "gym") {
   document.body.classList.add("has-env");
 }
 const envStart = () => (window.requestIdleCallback || (f => setTimeout(f, 300)))(() => { envReady = true; setEnv(ENV_OF_LOC_[loc] || "gym"); });
-loadLayer("male", "muscles").then(envStart, envStart);
+loadLayer("male", "muscles").then(envStart, envStart).finally(() => splashReady());
 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
@@ -883,7 +913,7 @@ window.__trener = {
       [pos.getX(i), pos.getY(i), pos.getZ(i)].forEach((v, k) => { o.min[k] = Math.min(o.min[k], v); o.max[k] = Math.max(o.max[k], v); }); o.n++; }
     return out;
   },
-  lungLook: LUNG_LOOK, organs: (sx = sex) => L[sx].organs || null,
+  organs: (sx = sex) => L[sx].organs || null, setLungState, getLungState,
   setLang, setZen, openInfoSheet, openTrain, closeTrain, setLoc, exercises: () => MUSCLES.flatMap(m => m.ex.map(e => ({ g: m.id, id: e.id, loc: e.loc, pm: e.pm, sm: e.sm }))), lang: () => lang,
   lookAt(tx, ty, tz, px, py, pz) { camAnim = null; controls.target.set(tx, ty, tz); camera.position.set(px, py, pz); controls.update(); },
   camPos: () => camera.position.toArray().map(v => +v.toFixed(2)), maxDist: () => controls.maxDistance,
@@ -900,5 +930,5 @@ window.__trener = {
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
     return out.slice(0, 300);
   },
-  pick: (x, y) => { const h = pickAt(x, y); return h ? { layer: h.st.layer, ...h.st.parts[h.id] } : null; },
+  pick: (x, y) => { const h = pickAt(x, y); return h ? { layer: h.st.layer, ...h.st.parts[h.id], p: h.hit.point.toArray().map(v => +v.toFixed(3)), nz: h.hit.face && +h.hit.face.normal.z.toFixed(2) } : null; },
 };
