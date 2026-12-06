@@ -16,6 +16,7 @@ import { createOrgans } from "./organs.js";
 import { createMuscles, setMuscleHighlight } from "./muscles-realism.js";
 import { createXray } from "./xray.js";
 import { mountSplash } from "./splash/splash.js";
+import { createFigure } from "./figures.js";
 import { LIB, loadLibrary, mergeLibrary, sortForSex, demoSlot, tilePreviews, exExtra, programList, programView, bindPrograms } from "./library.js";
 import { sfx, quietly, isMuted, setMuted, probeMusic, hasMusic, isMusicOn, setMusicOn } from "./sfx.js";
 import { PERSONA, skinZone, personaColor, personaUniforms, PERSONA_VERT_DECL, PERSONA_VERT, PERSONA_FRAG_DECL, PERSONA_NORMAL, makeEyes, makeHairExtras, makeSuitGusset, SHOW_TATTOOS } from "./persona.js";
@@ -114,6 +115,7 @@ catch (e) { if (e) console.warn("splash", e); document.getElementById("pre-splas
 
 // ---------- загрузка слоёв ----------
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const FIG = { female: createFigure({ loader, root: roots.female, sex: "female", time: U.uTime }) };   // v5h: девушка пользователя в основном виде «Кожа» (мужчина — прежний атлас)
 const L = { male: {}, female: {} };  // L[sex][layer] = { mesh, parts, colorTex, hiTex, centers, ... }
 const loading = {};
 const layerOn = { skin: false, muscles: true, vessels: false, organs: false, skeleton: false };
@@ -317,6 +319,16 @@ function applyLayers() {
   const inner = layerOn.muscles || layerOn.skeleton || layerOn.organs || layerOn.vessels;
   xr.state.on = xray;
   for (const s of ["male", "female"]) xr.applySkin(L[s].skin, inner && layerOn.skin);   // v6: кожа-«призрак» по Френелю вместо плоской opacity 0.3
+  // v5h: только кожа (без внутренних слоёв) → фигура пользователя (figures.js) вместо атласной кожи;
+  // атласная кожа остаётся для просвечивания и внутренних слоёв, её области перенесены на фигуру (нажатия + подсветка)
+  for (const s in FIG) {
+    const f = FIG[s], want = s === sex && layerOn.skin && !inner;
+    if (want && !f.ready()) f.ensure().then(() => applyLayers(), () => {});
+    const on = want && f.ready() && !!L[s].skin;
+    if (on) f.bindAtlas(L[s].skin);
+    f.holder.visible = on;
+    if (on) L[s].skin.holder.visible = false;
+  }
   xr.syncNerves(); setStudio(xr.studioWanted() && layerOn.skin && inner);
   document.querySelectorAll(".lchip[data-l]").forEach(c => c.classList.toggle("on", layerOn[c.dataset.l]));
   document.querySelectorAll(".sw[data-l]").forEach(c => c.classList.toggle("on", layerOn[c.dataset.l]));
@@ -413,6 +425,12 @@ function pickAt(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const inner = layerOn.muscles || layerOn.skeleton || layerOn.organs || layerOn.vessels;
+  const fig = FIG[sex];
+  if (fig && fig.holder.visible && fig.pickMeshes().length) {   // v5h: фигура пользователя — область берём из перенесённого partId
+    const h = ray.intersectObjects(fig.pickMeshes(), false)[0];
+    const id = h ? Math.round(h.object.geometry.getAttribute("partId").getX(h.face.a)) : -1;
+    return id >= 0 ? { st: L[sex].skin, id, hit: h } : null;
+  }
   const meshes = [];
   for (const l of LAYER_ORDER) { const st = L[sex][l]; if (st && layerOn[l] && (l !== "skin" || !inner)) meshes.push(st.mesh); }
   const hit = ray.intersectObjects(meshes, false)[0];
